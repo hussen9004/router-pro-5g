@@ -1,0 +1,2540 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>راوتر برو 5G — إدارة الشبكة والراوتر</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Floating Quick AI Chat Button -->
+  <button id="floatingAiBtn" class="fixed bottom-5 left-5 z-[60] w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white shadow-2xl shadow-indigo-500/40 flex items-center justify-center hover:scale-105 transition" aria-label="محادثة الذكاء الاصطناعي">
+    <i data-lucide="message-circle" class="w-6 h-6"></i>
+  </button>
+
+  <!-- Floating AI Chat Drawer -->
+  <div id="floatingAiDrawer" class="hidden fixed bottom-22 left-4 right-4 sm:right-auto sm:w-96 z-[65] glass rounded-2xl border border-cyan-500/30 shadow-2xl flex flex-col h-[420px] p-4" style="bottom: 5.5rem;">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
+      <div class="flex items-center gap-2 font-bold text-sm text-white">
+        <i data-lucide="bot" class="w-4 h-4 text-cyan-400"></i> محادثة العميل والذكاء الاصطناعي
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="clearFloatChatBtn" class="text-[11px] text-slate-400 hover:text-white">مسح</button>
+        <button id="closeFloatChatBtn" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+    </div>
+    <div id="floatChatMessages" class="flex-1 overflow-y-auto space-y-2 mb-3 text-xs pl-1">
+      <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 text-slate-200 max-w-[90%]">
+        مرحباً بك! أنا مساعد راوتر برو الذكي. اسألني عن ضغط البرج، الحرارة، الأجهزة المتصلة، أو اطلب اقتراحاً فورياً لتحسين السرعة.
+      </div>
+    </div>
+    <form id="floatChatForm" class="flex gap-2">
+      <input id="floatChatInput" type="text" placeholder="اكتب رسالتك للمساعد الذكي..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-cyan-400 outline-none" />
+      <button type="submit" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition">إرسال</button>
+    </form>
+  </div>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Cairo', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Cairo', system-ui, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .glass-light {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .nav-active {
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      color: #ffffff !important;
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35);
+    }
+    .pulse-ring {
+      animation: pulseRing 2.2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    #towerMap {
+      height: 360px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 1;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+      font-family: 'Cairo', sans-serif;
+      direction: rtl;
+      text-align: right;
+    }
+    .leaflet-popup-tip { background: #0f172a; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 left-4 right-4 sm:right-auto sm:w-96 z-[90] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Global Drive Update Banner -->
+  <div id="driveUpdateBanner" class="hidden bg-gradient-to-l from-cyan-600 to-indigo-600 text-white px-4 py-2.5 text-sm shadow-lg sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="download-cloud" class="w-4 h-4 shrink-0"></i>
+        <span id="driveBannerText" class="font-semibold"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="driveBannerLink" href="https://drive.google.com" target="_blank" rel="noopener noreferrer"
+           class="bg-white text-indigo-700 hover:bg-indigo-50 px-3 py-1 rounded-lg text-xs font-bold transition">
+          تحميل التحديث (Drive)
+        </a>
+        <button id="dismissDriveBanner" class="text-white/80 hover:text-white p-1" aria-label="إغلاق">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="glass sticky top-0 z-40 border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <i data-lucide="wifi" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">راوتر برو 5G</h1>
+            <span id="routerIdBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-cyan-500/30 font-semibold">HUAWEI-5G-9842</span>
+          </div>
+          <p class="text-[11px] text-slate-400">نموذج تفاعلي — بيانات تجريبية محلية</p>
+        </div>
+      </div>
+
+      <!-- Status & Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Trial / Sub Pill -->
+        <div id="subStatusPill" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold">
+          <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+          <span id="subStatusText">تجربة مجانية: 59:59</span>
+        </div>
+
+        <!-- Mode Switcher: User / Admin -->
+        <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-700/70">
+          <button id="switchUserBtn" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-indigo-600 text-white">المستخدم</button>
+          <button id="switchAdminBtn" class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">لوحة الإدارة</button>
+        </div>
+
+        <!-- Notifications -->
+        <button id="notifBtn" class="relative p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition" aria-label="الإشعارات">
+          <i data-lucide="bell" class="w-4 h-4 text-slate-200"></i>
+          <span id="notifCount" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">2</span>
+        </button>
+
+        <!-- Account / Auth -->
+        <button id="openAuthBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
+          <i data-lucide="user-circle" class="w-4 h-4 text-cyan-400"></i>
+          <span id="currentUserLabel">تسجيل الدخول</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notifications Drawer -->
+  <div id="notifPanel" class="hidden fixed top-16 left-4 right-4 sm:right-auto sm:w-96 z-50 glass rounded-2xl shadow-2xl border border-slate-700 p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="bell-ring" class="w-4 h-4 text-cyan-400"></i> الإشعارات والتنبيهات</h3>
+      <div class="flex items-center gap-2">
+        <button id="clearNotifsBtn" class="text-[11px] text-slate-400 hover:text-white">مسح الكل</button>
+        <button id="closeNotifBtn" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+    </div>
+    <div id="notifList" class="space-y-2 max-h-80 overflow-y-auto"></div>
+  </div>
+
+  <!-- MAIN USER APP VIEW -->
+  <main id="userAppView" class="max-w-7xl mx-auto px-3 sm:px-6 py-5 pb-24">
+    <!-- User Tab Navigation -->
+    <nav class="glass rounded-2xl p-1.5 mb-6 flex items-center gap-1.5 overflow-x-auto" aria-label="أقسام التطبيق">
+      <button data-tab="dashboard" class="user-tab nav-active shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>الرئيسية والراوتر</span>
+      </button>
+      <button data-tab="diagnostics" class="user-tab shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+        <i data-lucide="gauge" class="w-4 h-4"></i><span>الفحص والسرعة</span>
+      </button>
+      <button data-tab="towers" class="user-tab shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+        <i data-lucide="radio-tower" class="w-4 h-4"></i><span>الأبراج والخريطة</span>
+      </button>
+      <button data-tab="ai" class="user-tab shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+        <i data-lucide="sparkles" class="w-4 h-4"></i><span>الذكاء الاصطناعي والمنزل</span>
+      </button>
+      <button data-tab="payment" class="user-tab shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+        <i data-lucide="credit-card" class="w-4 h-4"></i><span>الاشتراك والدفع</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: DASHBOARD & ROUTER -->
+    <section id="tab-dashboard" class="space-y-6">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="glass rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-slate-400">حالة الشبكة</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-ring"></span>
+          </div>
+          <div id="kpiNetMode" class="text-xl sm:text-2xl font-extrabold text-white">5G NSA</div>
+          <div id="kpiCarrier" class="text-xs text-emerald-400 mt-1">متصل • برج حقل الشمالي</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-slate-400">قوة الإشارة (RSRP)</span>
+            <i data-lucide="signal" class="w-4 h-4 text-cyan-400"></i>
+          </div>
+          <div id="kpiRsrp" class="text-xl sm:text-2xl font-extrabold text-cyan-300">-78 dBm</div>
+          <div id="kpiSinr" class="text-xs text-slate-400 mt-1">جودة SINR: 18 dB (ممتاز)</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-slate-400">حرارة الجهاز</span>
+            <i data-lucide="thermometer" class="w-4 h-4 text-amber-400"></i>
+          </div>
+          <div id="kpiTemp" class="text-xl sm:text-2xl font-extrabold text-amber-300">43°C</div>
+          <div id="kpiTempStatus" class="text-xs text-emerald-400 mt-1">طبيعية • تهوية جيدة</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-slate-400">الأجهزة المتصلة</span>
+            <i data-lucide="devices" class="w-4 h-4 text-indigo-400"></i>
+          </div>
+          <div id="kpiConnectedCount" class="text-xl sm:text-2xl font-extrabold text-white">5 أجهزة</div>
+          <div id="kpiBoostState" class="text-xs text-indigo-300 mt-1">تقوية الإرسال: مفعل</div>
+        </div>
+      </div>
+
+      <!-- Quick Controls: 5G/4G & Boost -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Connection Mode -->
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="radio" class="w-5 h-5 text-cyan-400"></i> اختيار الاتصال وأفضل شبكة (5G / 4G)</h2>
+            <button id="autoPickNetBtn" class="text-xs bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 px-3 py-1.5 rounded-lg font-bold transition">اختيار الأفضل تلقائياً</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="netModeButtons">
+            <button data-mode="AUTO" class="net-mode-btn px-3 py-3 rounded-xl border border-slate-700 bg-slate-800/70 text-xs font-bold hover:border-cyan-400 transition">تلقائي<br/><span class="text-[10px] text-slate-400 font-normal">5G/4G ذكي</span></button>
+            <button data-mode="5G NSA" class="net-mode-btn px-3 py-3 rounded-xl border border-indigo-500 bg-indigo-500/20 text-xs font-bold text-white transition">5G NSA<br/><span class="text-[10px] text-indigo-200 font-normal">سرعة عالية</span></button>
+            <button data-mode="5G SA" class="net-mode-btn px-3 py-3 rounded-xl border border-slate-700 bg-slate-800/70 text-xs font-bold hover:border-cyan-400 transition">5G SA<br/><span class="text-[10px] text-slate-400 font-normal">بنق منخفض</span></button>
+            <button data-mode="4G LTE" class="net-mode-btn px-3 py-3 rounded-xl border border-slate-700 bg-slate-800/70 text-xs font-bold hover:border-cyan-400 transition">4G LTE<br/><span class="text-[10px] text-slate-400 font-normal">ثبات أعلى</span></button>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-sm">تقوية الإرسال (Signal Boost)</div>
+              <p class="text-xs text-slate-400">رفع طاقة الهوائي وتقليل تداخل قنوات Wi-Fi</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="signalBoostToggle" type="checkbox" class="sr-only peer" checked />
+              <div class="w-12 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-0.5 after:right-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:-translate-x-6"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Router Settings Optimization -->
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="sliders" class="w-5 h-5 text-indigo-400"></i> تعديل بيانات الراوتر للأفضل</h2>
+            <button id="optimizeRouterBtn" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg font-bold transition">تحسين تلقائي</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">اسم الشبكة (SSID)</label>
+              <input id="routerSsid" type="text" value="RouterPro_5G_Home" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">نقطة الوصول (APN)</label>
+              <select id="routerApn" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-indigo-500 outline-none">
+                <option value="jawalnet.com.sa">jawalnet.com.sa (عام)</option>
+                <option value="web1">web1 (ألعاب / بنق منخفض)</option>
+                <option value="zain">zain (زين)</option>
+                <option value="mobily">mobily (موبايلي)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">خادم DNS الأسرع</label>
+              <select id="routerDns" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-indigo-500 outline-none">
+                <option value="1.1.1.1">Cloudflare (1.1.1.1)</option>
+                <option value="8.8.8.8">Google DNS (8.8.8.8)</option>
+                <option value="9.9.9.9">Quad9 (9.9.9.9)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">قيمة MTU المثلى</label>
+              <input id="routerMtu" type="number" min="1280" max="1500" value="1492" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-indigo-500 outline-none" />
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button id="saveRouterBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-bold transition">حفظ الإعدادات وتطبيقها</button>
+            <button id="factoryResetBtn" class="px-4 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> ضبط مصنع
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Frequency Bands Selector -->
+      <div class="glass rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="waves" class="w-5 h-5 text-emerald-400"></i> اختيار أفضل الترددات (Bands Lock)</h2>
+            <p class="text-xs text-slate-400">دمج ترددات 5G و 4G لرفع السرعة وتقليل الازدحام</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="bandScoreBadge" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">الأداء المتوقع: 92%</span>
+            <button id="bestBandsBtn" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg font-bold transition">دمج الأفضل تلقائياً</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="glass-light rounded-xl p-4">
+            <div class="text-xs font-bold text-cyan-300 mb-3">ترددات 5G NR</div>
+            <div id="bands5G" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          </div>
+          <div class="glass-light rounded-xl p-4">
+            <div class="text-xs font-bold text-indigo-300 mb-3">ترددات 4G LTE (للدمج)</div>
+            <div id="bands4G" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          </div>
+        </div>
+        <div class="mt-4 pt-4 border-t border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-slate-200">فحص دعم الراوتر للترددات:</span>
+              <select id="bandSupportModel" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-white outline-none focus:border-cyan-400">
+                <option value="HUAWEI-5G-9842">Huawei 5G CPE Pro 2 (H122)</option>
+                <option value="ZTE-MC888">ZTE MC888 5G Ultra</option>
+                <option value="OPPORouter-5G">OPPO 5G CPE T1a</option>
+                <option value="LEGACY-4G">راوتر 4G قديم (بدون 5G)</option>
+              </select>
+            </div>
+            <button id="checkBandSupportBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 rounded-xl text-xs font-bold transition">فحص الترددات المدعومة</button>
+          </div>
+          <div id="bandSupportResult" class="hidden glass-light rounded-xl p-3.5 text-xs space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Wi-Fi Settings, Router Login Data & Connected Devices -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Wi-Fi Bands, Password & Router Credentials -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="wifi-high" class="w-5 h-5 text-cyan-400"></i> إعدادات الواي فاي وبيانات الراوتر</h2>
+            <button id="aiPickWifiBtn" class="text-xs bg-gradient-to-l from-indigo-600 to-cyan-500 hover:opacity-95 text-white px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> السماح للذكاء باختيار الأفضل
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">إعادة تسمية الراوتر</label>
+              <input id="routerDisplayName" type="text" value="راوتر الصالة 5G" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">تردد الواي فاي (Wi-Fi Band)</label>
+              <select id="wifiBandSelect" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none">
+                <option value="dual">مدمج ذكي (2.4GHz + 5GHz)</option>
+                <option value="5g">5GHz فقط (أعلى سرعة)</option>
+                <option value="2.4g">2.4GHz فقط (مدى أبعد)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">قناة الواي فاي (Channel)</label>
+              <select id="wifiChannelSelect" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none">
+                <option value="auto">تلقائي ذكي (Auto)</option>
+                <option value="36">36 (5GHz — أقل تداخل)</option>
+                <option value="149">149 (5GHz — أداء عالٍ)</option>
+                <option value="1">1 (2.4GHz)</option>
+                <option value="6">6 (2.4GHz)</option>
+                <option value="11">11 (2.4GHz — موصى به)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">كلمة سر الواي فاي</label>
+              <div class="relative">
+                <input id="wifiPasswordInput" type="password" value="RouterPro@2026" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 pl-9 text-white font-mono focus:border-cyan-400 outline-none" />
+                <button id="toggleWifiPassBtn" type="button" class="absolute left-2.5 top-2 text-slate-400 hover:text-white" aria-label="إظهار كلمة المرور"><i data-lucide="eye" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-800">
+            <div class="text-xs font-bold text-indigo-300 mb-2">إدخال بيانات الدخول للراوتر (Gateway)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <input id="gwIpInput" type="text" value="192.168.8.1" dir="ltr" placeholder="IP البوابة" class="bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono outline-none focus:border-indigo-500" />
+              <input id="gwUserInput" type="text" value="admin" dir="ltr" placeholder="اسم المستخدم" class="bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-indigo-500" />
+              <input id="gwPassInput" type="password" value="••••••••" dir="ltr" placeholder="كلمة مرور الراوتر" class="bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+          <button id="saveWifiAndRouterBtn" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl text-xs font-bold transition">حفظ اسم الراوتر وإعدادات الواي فاي والبيانات</button>
+        </div>
+
+        <!-- Connected Devices Panel -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="laptop" class="w-5 h-5 text-emerald-400"></i> الأجهزة المتصلة بالشبكة</h2>
+              <p class="text-xs text-slate-400">مراقبة الأجهزة والتحكم في الحظر أو السماح (بيانات تجريبية)</p>
+            </div>
+            <button id="refreshDevicesBtn" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg font-bold transition">تحديث القائمة</button>
+          </div>
+          <div id="connectedDevicesList" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DIAGNOSTICS & SPEED TEST -->
+    <section id="tab-diagnostics" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Speed Test -->
+        <div class="glass rounded-2xl p-5 lg:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="gauge" class="w-5 h-5 text-cyan-400"></i> اختبار سرعة الإنترنت</h2>
+            <button id="startSpeedTestBtn" class="bg-gradient-to-l from-indigo-600 to-cyan-500 hover:opacity-95 text-white px-5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i> بدء الاختبار
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+            <div class="glass-light rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">التحميل (Download)</div>
+              <div id="speedDown" class="text-xl sm:text-2xl font-extrabold text-cyan-300 mt-1">0.0</div>
+              <div class="text-[10px] text-slate-400">Mbps</div>
+            </div>
+            <div class="glass-light rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">الرفع (Upload)</div>
+              <div id="speedUp" class="text-xl sm:text-2xl font-extrabold text-indigo-300 mt-1">0.0</div>
+              <div class="text-[10px] text-slate-400">Mbps</div>
+            </div>
+            <div class="glass-light rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">الاستجابة (Ping)</div>
+              <div id="speedPing" class="text-xl sm:text-2xl font-extrabold text-emerald-300 mt-1">--</div>
+              <div class="text-[10px] text-slate-400">ms</div>
+            </div>
+          </div>
+          <div class="relative h-56">
+            <canvas id="speedChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Ethernet Cable & Temp Check -->
+        <div class="space-y-4">
+          <div class="glass rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="cable" class="w-4 h-4 text-emerald-400"></i> فحص كيبل إيثرنت</h3>
+              <button id="testCableBtn" class="text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-bold transition">فحص الكيبل</button>
+            </div>
+            <div id="cableResult" class="text-xs text-slate-300 space-y-2">
+              <div class="flex justify-between"><span>الحالة:</span><span class="text-emerald-400 font-bold">متصل (1000 Mbps)</span></div>
+              <div class="flex justify-between"><span>النوع المقدر:</span><span class="text-white">Cat6 Full-Duplex</span></div>
+              <div class="grid grid-cols-8 gap-1 pt-2" id="rj45Pins"></div>
+            </div>
+          </div>
+
+          <div class="glass rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="thermometer" class="w-4 h-4 text-amber-400"></i> فحص حرارة الجهاز</h3>
+              <button id="checkTempBtn" class="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-lg font-bold transition">قراءة الآن</button>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <span id="diagTempVal" class="text-3xl font-extrabold text-amber-300">43°C</span>
+              <span id="diagTempBadge" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold">آمنة</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-2">
+              <div id="diagTempBar" class="h-full bg-gradient-to-l from-rose-500 via-amber-400 to-emerald-400 transition-all" style="width: 48%"></div>
+            </div>
+            <p class="text-[11px] text-slate-400">ينصح بإبقاء الحرارة أقل من 60°C وإبعاد الراوتر عن الشمس المباشرة.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Firmware Updates & Custom Firmware + Troubleshooter -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Updates -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="refresh-cw" class="w-5 h-5 text-cyan-400"></i> البحث عن التحديثات الرسمية والمعدلة</h2>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <select id="fwModelSelect" class="flex-1 min-w-[160px] bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-cyan-400">
+              <option value="HUAWEI-5G-9842">Huawei 5G CPE Pro 2 / H122</option>
+              <option value="ZTE-MC888">ZTE MC888 5G Ultra</option>
+              <option value="OPPORouter-5G">OPPO 5G CPE T1a</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="checkOfficialFwBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-xs font-bold transition">البحث عن تحديثات رسمية</button>
+            <button id="checkCustomFwBtn" class="flex-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 py-2.5 rounded-xl text-xs font-bold transition">البحث عن تحديثات معدلة</button>
+            <button id="checkAllFwBtn" class="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/30 px-3 py-2.5 rounded-xl text-xs font-bold transition">الكل</button>
+          </div>
+          <div id="fwResults" class="space-y-2 text-xs">
+            <div class="glass-light rounded-xl p-3 text-slate-400">اختر طراز الراوتر واضغط بحث لعرض التحديثات الرسمية والمعدلة المتاحة مع حالة الاستقرار والتحذيرات.</div>
+          </div>
+        </div>
+
+        <!-- Troubleshooter & Slow Internet Root Cause Finder -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="search-check" class="w-5 h-5 text-emerald-400"></i> البحث عن مسبب ضعف الإنترنت وحل المشاكل</h2>
+            <div class="flex gap-2">
+              <button id="scanSlowCauseBtn" class="text-xs bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg font-bold transition">فحص مسبب الضعف</button>
+              <button id="runTroubleshootBtn" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg font-bold transition">فحص وإصلاح</button>
+            </div>
+          </div>
+          <div id="slowCauseSummary" class="hidden glass-light rounded-xl p-3 text-xs border border-amber-500/30 text-amber-200"></div>
+          <div id="troubleshootList" class="space-y-2 text-xs">
+            <div class="glass-light rounded-xl p-3 flex items-center justify-between">
+              <span>تعارض قناة Wi-Fi 2.4GHz</span>
+              <span class="text-amber-300 font-bold">بحاجة لفحص</span>
+            </div>
+            <div class="glass-light rounded-xl p-3 flex items-center justify-between">
+              <span>استجابة DNS المحلية</span>
+              <span class="text-emerald-400 font-bold">سليمة</span>
+            </div>
+            <div class="glass-light rounded-xl p-3 flex items-center justify-between">
+              <span>فقدان الحزم (Packet Loss)</span>
+              <span class="text-slate-300 font-bold">0.4%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modem Info, Connected Tower Load & Range/Fault Check -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Modem Info -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-cyan-400"></i> معلومات المودم التفصيلية</h3>
+          <div id="modemInfoBox" class="glass-light rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex justify-between"><span class="text-slate-400">الطراز:</span><span class="font-bold text-white" id="modemModel">Huawei 5G CPE Pro 2</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">إصدار النظام:</span><span class="font-mono text-cyan-300">v11.0.5.3</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">رقم IMEI (مخفي جزئياً):</span><span class="font-mono text-slate-300" dir="ltr">8649****9012</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">PCI / Cell ID:</span><span class="font-mono text-emerald-300" id="modemCellId" dir="ltr">PCI 241 • 489201</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">RSRQ / RSSI:</span><span class="font-mono text-indigo-300" id="modemSignalDetail" dir="ltr">-9 dB • -62 dBm</span></div>
+          </div>
+        </div>
+
+        <!-- Connected Tower & Load -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="radio-tower" class="w-4 h-4 text-emerald-400"></i> البرج المتصل وضغط الاستخدام</h3>
+            <button id="switchBestTowerDiagBtn" class="text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-bold transition">الأقل ضغطاً</button>
+          </div>
+          <div class="glass-light rounded-xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex justify-between"><span class="text-slate-400">البرج الحالي:</span><span id="diagTowerName" class="font-bold text-white">برج حقل الشمالي</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">التردد / المسافة:</span><span id="diagTowerMeta" class="text-cyan-300 font-bold">5G n78 / B3 • 0.9 كم</span></div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-400">ضغط الاستخدام على البرج</span>
+                <span id="diagTowerLoadText" class="font-bold text-emerald-400">24% (منخفض)</span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                <div id="diagTowerLoadBar" class="h-full bg-emerald-500 transition-all" style="width: 24%"></div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400">يتم التحديث تلقائياً عند اختيار أي برج من خريطة الأبراج.</p>
+          </div>
+        </div>
+
+        <!-- Bandwidth / Range Selector & Fault Check -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-400"></i> تحديد النطاق وفحص الأعطال</h3>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">عرض النطاق (Wi-Fi)</label>
+              <select id="bandwidthSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white outline-none focus:border-amber-400">
+                <option value="20MHz">20 MHz (مدى بعيد)</option>
+                <option value="40MHz">40 MHz (متوازن)</option>
+                <option value="80MHz" selected>80 MHz (سريع)</option>
+                <option value="160MHz">160 MHz (أقصى سرعة)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">نطاق التغطية</label>
+              <select id="coverageRangeSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white outline-none focus:border-amber-400">
+                <option value="near">قريب (غرفة واحدة)</option>
+                <option value="medium" selected>متوسط (شقة/دور)</option>
+                <option value="far">بعيد (منزل كامل)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button id="applyRangeBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-bold transition">تطبيق النطاق</button>
+            <button id="runFaultCheckBtn" class="flex-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 py-2 rounded-xl text-xs font-bold transition">فحص الأعطال</button>
+          </div>
+          <div id="faultCheckResult" class="text-[11px] text-slate-400 glass-light rounded-xl p-2.5">اضغط "فحص الأعطال" للتحقق من الشريحة، الهوائي، المنفذ، والطاقة.</div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="glass rounded-2xl p-5">
+        <h2 class="font-bold text-base flex items-center gap-2 mb-4"><i data-lucide="lightbulb" class="w-5 h-5 text-amber-400"></i> نصائح ذهبية لتحسين السرعة والثبات</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="glass-light rounded-xl p-4">
+            <div class="font-bold text-cyan-300 mb-1">فصل ترددي Wi-Fi</div>
+            <p class="text-slate-300 leading-relaxed">افصل شبكة 5GHz عن 2.4GHz واستخدم 5GHz للألعاب والبث القريب لسرعة مضاعفة.</p>
+          </div>
+          <div class="glass-light rounded-xl p-4">
+            <div class="font-bold text-indigo-300 mb-1">تثبيت التردد غير المزدحم</div>
+            <p class="text-slate-300 leading-relaxed">في أوقات الذروة مساءً، جرّب دمج <span class="text-white font-semibold">n78 + B3 + B1</span> بدلاً من الترددات المنخفضة المزدحمة.</p>
+          </div>
+          <div class="glass-light rounded-xl p-4">
+            <div class="font-bold text-emerald-300 mb-1">إعادة التشغيل المجدولة</div>
+            <p class="text-slate-300 leading-relaxed">إعادة تشغيل الراوتر مرة أسبوعياً تفرغ الذاكرة المؤقتة وتحسن استقرار الـ Ping.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CELL TOWERS MAP -->
+    <section id="tab-towers" class="hidden space-y-6">
+      <div class="glass rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="map-pin" class="w-5 h-5 text-cyan-400"></i> خريطة أبراج الاتصال (منطقة حقل — نموذج)</h2>
+            <p class="text-xs text-slate-400">الأبراج المعروضة محاكاة تعليمية لمقارنة الازدحام والمسافة</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="locateCustomerBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+              <i data-lucide="navigation" class="w-4 h-4"></i> فحص موقع العميل وتحديد البرج المتصل
+            </button>
+            <button id="pickBestTowerBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+              <i data-lucide="crosshair" class="w-4 h-4"></i> اختيار أفضل برج بدون ازدحام
+            </button>
+          </div>
+        </div>
+
+        <div id="customerTowerLinkInfo" class="hidden glass-light rounded-xl p-3 mb-3 text-xs border border-cyan-500/30 flex flex-wrap items-center justify-between gap-2"></div>
+
+        <div id="towerMap"></div>
+
+        <div id="towerList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AI ADVISOR & HOME PLACEMENT -->
+    <section id="tab-ai" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Smart Home Placement Tool -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h2 class="font-bold text-base flex items-center gap-2"><i data-lucide="home" class="w-5 h-5 text-cyan-400"></i> تحديد أفضل موقع للجهاز داخل المنزل بالذكاء الاصطناعي</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">الدور / الارتفاع</label>
+              <select id="aiFloor" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="ground">الدور الأرضي</option>
+                <option value="first" selected>الدور الأول / العلوي</option>
+                <option value="roof">قرب السطح / الملحق</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">نوع الجدران</label>
+              <select id="aiWalls" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="block">بلوك خرساني سميك</option>
+                <option value="light" selected>جبس / قواطع خفيفة</option>
+                <option value="glass">واجهة زجاجية / نافذة</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">اتجاه النافذة المتاحة</label>
+              <select id="aiDirection" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="north">شمال (مواجه لبرج حقل الشمالي)</option>
+                <option value="west">غرب (مواجه للساحل)</option>
+                <option value="south">جنوب</option>
+                <option value="east">شرق</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">هدف الاستخدام</label>
+              <select id="aiGoal" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="speed">أعلى سرعة تحميل 5G</option>
+                <option value="gaming">أقل بنق للألعاب</option>
+                <option value="coverage">أوسع تغطية داخل البيت</option>
+              </select>
+            </div>
+          </div>
+          <button id="runAiAdvisorBtn" class="w-full bg-gradient-to-l from-indigo-600 to-cyan-500 hover:opacity-95 text-white py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> تحليل واقتراح أفضل موقع وترددات
+          </button>
+
+          <div id="aiRecommendation" class="glass-light rounded-xl p-4 text-xs leading-relaxed border border-cyan-500/30">
+            <div class="font-bold text-cyan-300 mb-1">توصية الذكاء الاصطناعي:</div>
+            <p class="text-slate-300">ضع الراوتر بارتفاع 1.5 إلى 2 متر قرب النافذة الشمالية، بعيداً عن الأجهزة الكهربائية والمرايا، مع دمج الترددات <span class="text-white font-bold">n78 + B3 + B1</span> لتحقيق أفضل إشارة.</p>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800 space-y-2.5">
+            <button id="aiApplySettingsBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2">
+              <i data-lucide="wand-2" class="w-4 h-4"></i> تطبيق الإعدادات المقترحة على الراوتر تلقائياً
+            </button>
+            <div class="text-[11px] text-slate-400">أو اختر وضع ضبط فوري بالذكاء الاصطناعي (يدعم الإعدادات والترددات الرسمية للجهاز):</div>
+            <div class="grid grid-cols-3 gap-2 text-[11px]">
+              <button data-ai-preset="gaming" class="ai-preset-btn bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-500/30 py-2 px-1 rounded-xl font-bold transition">وضع الألعاب<br/><span class="text-[10px] font-normal text-slate-400">أقل بنق</span></button>
+              <button data-ai-preset="speed" class="ai-preset-btn bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/30 py-2 px-1 rounded-xl font-bold transition">أقصى سرعة<br/><span class="text-[10px] font-normal text-slate-400">5G دمج</span></button>
+              <button data-ai-preset="coverage" class="ai-preset-btn bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 py-2 px-1 rounded-xl font-bold transition">تغطية كاملة<br/><span class="text-[10px] font-normal text-slate-400">ثبات أعلى</span></button>
+            </div>
+            <div id="aiAppliedLog" class="hidden glass-light rounded-xl p-3 text-[11px] text-emerald-300 border border-emerald-500/30"></div>
+          </div>
+        </div>
+
+        <!-- AI Chat -->
+        <div class="glass rounded-2xl p-5 flex flex-col h-[420px]">
+          <h2 class="font-bold text-base flex items-center gap-2 mb-3"><i data-lucide="bot" class="w-5 h-5 text-indigo-400"></i> المساعد الذكي للشبكات</h2>
+          <div id="aiChatMessages" class="flex-1 overflow-y-auto space-y-2.5 mb-3 pl-1 text-xs">
+            <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3 text-slate-200 max-w-[88%]">
+              أهلاً بك! اسألني عن أفضل ترددات لراوترك، أو كيف تخفض البنق، أو أفضل مكان لوضع الجهاز في المنزل.
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            <button class="ai-chip text-[11px] bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-full text-cyan-300">أفضل ترددات للألعاب؟</button>
+            <button class="ai-chip text-[11px] bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-full text-indigo-300">أين أضع الراوتر؟</button>
+            <button class="ai-chip text-[11px] bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-full text-emerald-300">لماذا الحرارة ترتفع؟</button>
+          </div>
+          <form id="aiChatForm" class="flex gap-2">
+            <input id="aiChatInput" type="text" placeholder="اكتب سؤالك هنا..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 outline-none" />
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition">إرسال</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Smart Live Suggestions Card -->
+      <div class="glass rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i> اقتراحات ذكية مخصصة لشبكتك الآن</h3>
+          <button id="refreshSuggestionsBtn" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg font-bold transition">تحديث الاقتراحات</button>
+        </div>
+        <div id="smartSuggestionsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+
+      <!-- Home Placement Checklist -->
+      <div class="glass rounded-2xl p-5">
+        <h3 class="font-bold text-sm mb-3 flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i> دليل وضع الجهاز داخل المنزل</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="glass-light rounded-xl p-3"><span class="font-bold text-white">1. الارتفاع المثالي:</span><p class="text-slate-400 mt-1">ضعه على رف بارتفاع 1.5م على الأقل وتجنب وضعه على الأرض.</p></div>
+          <div class="glass-light rounded-xl p-3"><span class="font-bold text-white">2. قرب النافذة:</span><p class="text-slate-400 mt-1">وجه الجهاز نحو النافذة الأقرب لبرج الاتصال الأقل ازدحاماً.</p></div>
+          <div class="glass-light rounded-xl p-3"><span class="font-bold text-white">3. تجنب العوازل:</span><p class="text-slate-400 mt-1">أبعده عن الميكروويف، الثلاجات، الخزانات المعدنية، والخرسانة المسلحة.</p></div>
+          <div class="glass-light rounded-xl p-3"><span class="font-bold text-white">4. التهوية:</span><p class="text-slate-400 mt-1">اترك 10 سم فراغ حول فتحات التهوية لتجنب هبوط السرعة بسبب الحرارة.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SUBSCRIPTION & PAYMENT -->
+    <section id="tab-payment" class="hidden space-y-6">
+      <!-- Plans -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-6 border border-indigo-500/40 relative overflow-hidden">
+          <div class="text-xs font-bold text-indigo-300 mb-1">الخطة الشهرية</div>
+          <div class="flex items-end gap-1.5 mb-3">
+            <span class="text-4xl font-extrabold text-white">10</span>
+            <span class="text-sm text-slate-300 pb-1">ريال / شهر</span>
+          </div>
+          <ul class="text-xs text-slate-300 space-y-2 mb-4">
+            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> فتح كامل الميزات بعد الساعة المجانية</li>
+            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> الذكاء الاصطناعي وتحديد الأبراج بدون ازدحام</li>
+            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> إشعار قبل انتهاء الاشتراك</li>
+          </ul>
+          <button data-select-plan="monthly" class="select-plan-btn w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-xs font-bold transition">اختيار الاشتراك الشهري</button>
+        </div>
+
+        <div class="glass rounded-2xl p-6 border border-cyan-400/50 relative overflow-hidden">
+          <span class="absolute top-4 left-4 text-[10px] bg-cyan-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-full">وفر 20 ريال</span>
+          <div class="text-xs font-bold text-cyan-300 mb-1">الخطة السنوية</div>
+          <div class="flex items-end gap-1.5 mb-3">
+            <span class="text-4xl font-extrabold text-white">100</span>
+            <span class="text-sm text-slate-300 pb-1">ريال / سنة</span>
+          </div>
+          <ul class="text-xs text-slate-300 space-y-2 mb-4">
+            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> كل مميزات الخطة الشهرية لمدة 12 شهراً</li>
+            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> أولوية تحديثات الراوتر والتطبيق via Drive</li>
+            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> دعم فني ومقترحات ترددات مخصصة</li>
+          </ul>
+          <button data-select-plan="yearly" class="select-plan-btn w-full bg-gradient-to-l from-cyan-500 to-indigo-600 hover:opacity-95 text-white py-2.5 rounded-xl text-xs font-bold transition">اختيار الاشتراك السنوي</button>
+        </div>
+      </div>
+
+      <!-- Bank Transfer & Request -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="landmark" class="w-5 h-5 text-emerald-400"></i> معلومات التحويل البنكي</h3>
+          <div class="glass-light rounded-xl p-4 space-y-2.5 text-xs">
+            <div class="flex justify-between"><span class="text-slate-400">اسم البنك:</span><span id="payBankName" class="font-bold text-white">مصرف الراجحي (مثال)</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">اسم المستفيد:</span><span id="payAccountHolder" class="font-bold text-white">صاحب تطبيق راوتر برو</span></div>
+            <div class="flex justify-between items-center"><span class="text-slate-400">رقم الحساب:</span><span id="payAccountNo" class="font-mono text-cyan-300 font-bold" dir="ltr">0000 0000 0000 000</span></div>
+            <div class="flex justify-between items-center gap-2">
+              <span class="text-slate-400">الآيبان (IBAN):</span>
+              <div class="flex items-center gap-2">
+                <span id="payIban" class="font-mono text-emerald-300 font-bold text-[11px]" dir="ltr">SA00 0000 0000 0000 0000 0000</span>
+                <button id="copyIbanBtn" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" aria-label="نسخ الآيبان"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <form id="paymentRequestForm" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-400 mb-1">الخطة المختارة</label>
+                <select id="reqPlan" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                  <option value="monthly">اشتراك شهري (10 ريال)</option>
+                  <option value="yearly">اشتراك سنوي (100 ريال)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">رقم المرجع / آخر 4 أرقام</label>
+                <input id="reqRef" type="text" required placeholder="مثال: 4829" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-indigo-500 outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">البريد الإلكتروني لاستلام كود التفعيل</label>
+              <input id="reqEmail" type="email" required placeholder="user@gmail.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-indigo-500 outline-none" />
+            </div>
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-bold transition">إرسال طلب الاشتراك وإشعار الإدارة</button>
+          </form>
+        </div>
+
+        <!-- Activation Code & Google Play Notice -->
+        <div class="space-y-4">
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="key-round" class="w-5 h-5 text-amber-400"></i> تفعيل الاشتراك بالكود</h3>
+            <p class="text-xs text-slate-400">بعد التحويل البنكي وإصدار الكود من لوحة الإدارة، أدخل الكود هنا لفتح التطبيق فوراً.</p>
+            <form id="activateCodeForm" class="flex gap-2">
+              <input id="activationCodeInput" type="text" dir="ltr" placeholder="RP-M-1234" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase text-white focus:border-amber-400 outline-none" />
+              <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-5 py-2.5 rounded-xl text-xs font-extrabold transition">تفعيل</button>
+            </form>
+            <div class="text-[11px] text-slate-400 pt-1">
+              للتجربة السريعة: كود شهري <span class="font-mono text-amber-300">RP-M-2026</span> | كود سنوي <span class="font-mono text-cyan-300">RP-Y-2026</span>
+            </div>
+          </div>
+
+          <div class="glass rounded-2xl p-4 border border-amber-500/30 text-xs text-slate-300 leading-relaxed">
+            <div class="font-bold text-amber-300 flex items-center gap-1.5 mb-1">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i> ملاحظة مهمة للنشر على متجر Google Play
+            </div>
+            عند النشر على Google Play، تشترط سياسات Google استخدام نظام فوترة Google Play (Google Play Billing) للاشتراكات الرقمية داخل التطبيق. التحويل البنكي وأكواد التفعيل الخارجية تناسب التوزيع المباشر أو حسابات الشركات خارج سياسة الفوترة، كما يمكن إضافة Google Play Billing بجانبها عند تجهيز نسخة المتجر.
+          </div>
+
+          <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-slate-300">اختبار قفل التطبيق بعد انتهاء الساعة المجانية:</span>
+            <button id="simulateExpireBtn" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 px-3 py-1.5 rounded-lg font-bold transition">محاكاة انتهاء الوقت والقفل</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- OWNER ADMIN DASHBOARD VIEW -->
+  <section id="adminView" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-5 pb-20 space-y-6">
+    <!-- Admin Login Gate -->
+    <div id="adminLoginGate" class="max-w-md mx-auto glass rounded-2xl p-6 mt-6">
+      <div class="text-center mb-5">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="shield-check" class="w-6 h-6 text-indigo-400"></i>
+        </div>
+        <h2 class="text-lg font-extrabold text-white">لوحة الإدارة الخاصة بصاحب التطبيق</h2>
+        <p class="text-xs text-slate-400 mt-1">الدخول التجريبي: <span class="font-mono text-cyan-300">admin@routerpro.sa</span> / <span class="font-mono text-cyan-300">admin123</span></p>
+      </div>
+      <div class="flex gap-1 bg-slate-900 p-1 rounded-xl mb-4 text-xs">
+        <button data-admin-auth="login" class="admin-auth-tab flex-1 py-1.5 rounded-lg font-bold bg-indigo-600 text-white">تسجيل الدخول</button>
+        <button data-admin-auth="register" class="admin-auth-tab flex-1 py-1.5 rounded-lg font-bold text-slate-400">حساب جديد</button>
+        <button data-admin-auth="reset" class="admin-auth-tab flex-1 py-1.5 rounded-lg font-bold text-slate-400">تغيير كلمة المرور</button>
+      </div>
+      <form id="adminAuthForm" class="space-y-3 text-xs">
+        <input id="adminEmail" type="email" value="admin@routerpro.sa" required placeholder="البريد الإلكتروني" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white outline-none focus:border-indigo-500" />
+        <input id="adminPass" type="password" value="admin123" required placeholder="كلمة المرور" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white outline-none focus:border-indigo-500" />
+        <button type="submit" id="adminAuthSubmitBtn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl font-bold transition">دخول إلى لوحة الإدارة</button>
+      </form>
+    </div>
+
+    <!-- Admin Panel Content -->
+    <div id="adminPanelContent" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-extrabold text-white flex items-center gap-2"><i data-lucide="crown" class="w-5 h-5 text-amber-400"></i> لوحة تحكم المالك — الإحصائيات والإدارة</h2>
+          <p class="text-xs text-slate-400">متابعة المستخدمين، المشتركين، الدخل، أكواد التفعيل، وتحديثات Google Drive</p>
+        </div>
+        <button id="adminLogoutBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-lg font-bold transition">تسجيل خروج الإدارة</button>
+      </div>
+
+      <!-- Admin KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">إجمالي المستخدمين</div>
+          <div id="statUsers" class="text-2xl font-extrabold text-white mt-1">1,248</div>
+          <div class="text-[11px] text-emerald-400 mt-1">+38 هذا الأسبوع</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">المشتركون النشطون</div>
+          <div id="statSubs" class="text-2xl font-extrabold text-cyan-300 mt-1">312</div>
+          <div class="text-[11px] text-slate-400 mt-1">شهري وسنوي</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">الدخل التراكمي</div>
+          <div id="statRevenue" class="text-2xl font-extrabold text-emerald-300 mt-1">8,420 ر.س</div>
+          <div class="text-[11px] text-emerald-400 mt-1">تحديث فوري مع التفعيل</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">طلبات الاشتراك الجديدة</div>
+          <div id="statPending" class="text-2xl font-extrabold text-amber-300 mt-1">2</div>
+          <div class="text-[11px] text-amber-300 mt-1">بانتظار إرسال كود</div>
+        </div>
+      </div>
+
+      <!-- Admin Chart & Drive Update -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-5">
+          <h3 class="font-bold text-sm mb-3">نمو المشتركين والدخل (آخر 6 أشهر — تجريبي)</h3>
+          <div class="relative h-60">
+            <canvas id="adminChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Google Drive App Update Broadcaster -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="hard-drive-upload" class="w-4 h-4 text-cyan-400"></i> ربط تحديث التطبيق عبر Google Drive</h3>
+          <p class="text-xs text-slate-400">عند تعديلك على التطبيق، أضف رابط التحديث هنا لإرساله فوراً لجميع المستخدمين داخل التطبيق.</p>
+          <form id="driveBroadcastForm" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-400 mb-1">رقم الإصدار الجديد</label>
+                <input id="driveVersion" type="text" required value="v2.4.0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-cyan-400" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">ملاحظة التحديث</label>
+                <input id="driveNote" type="text" required value="تحسين خريطة الأبراج وتسريع 5G SA" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-cyan-400" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">رابط Google Drive</label>
+              <input id="driveUrl" type="url" required value="https://drive.google.com/drive/folders/" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono outline-none focus:border-cyan-400" dir="ltr" />
+            </div>
+            <button type="submit" class="w-full bg-gradient-to-l from-cyan-500 to-indigo-600 hover:opacity-95 text-white py-2.5 rounded-xl font-bold transition">رفع التحديث وإرساله لكل المستخدمين</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Pending Requests & Bank Settings -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-5 lg:col-span-2 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="inbox" class="w-4 h-4 text-amber-400"></i> طلبات الاشتراك وإصدار أكواد التفعيل</h3>
+            <div class="flex gap-2">
+              <button id="adminSimSoonBtn" class="text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-lg font-bold">إشعار قرب الانتهاء</button>
+              <button id="adminSimExpireBtn" class="text-[11px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg font-bold">إنهاء اشتراك وقفل تلقائي</button>
+            </div>
+          </div>
+          <div id="adminRequestsList" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="landmark" class="w-4 h-4 text-emerald-400"></i> تعديل الحساب البنكي</h3>
+          <form id="adminBankForm" class="space-y-2.5 text-xs">
+            <input id="editBankName" type="text" value="مصرف الراجحي (مثال)" placeholder="اسم البنك" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            <input id="editAccountHolder" type="text" value="صاحب تطبيق راوتر برو" placeholder="اسم المستفيد" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            <input id="editAccountNo" type="text" value="0000 0000 0000 000" dir="ltr" placeholder="رقم الحساب" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+            <input id="editIban" type="text" value="SA00 0000 0000 0000 0000 0000" dir="ltr" placeholder="الآيبان" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl font-bold transition">تحديث معلومات الدفع</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Local Database Viewer & Export -->
+      <div class="glass rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-cyan-400"></i> قاعدة البيانات المحلية (المستخدمون وحسابات الإدارة)</h3>
+            <p class="text-[11px] text-slate-400">تُحفظ الحسابات وكلمات المرور المشفرة محلياً في المتصفح (localStorage) لأغراض المعاينة.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button id="exportDbBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg font-bold transition">تصدير JSON</button>
+            <label class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg font-bold transition cursor-pointer">
+              استيراد JSON
+              <input id="importDbInput" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="py-2 px-3">البريد الإلكتروني</th>
+                <th class="py-2 px-3">الدور</th>
+                <th class="py-2 px-3">معرّف الراوتر</th>
+                <th class="py-2 px-3">تاريخ التسجيل</th>
+                <th class="py-2 px-3">الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="dbUsersTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- USER AUTH MODAL -->
+  <div id="authModal" class="hidden fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass w-full max-w-md rounded-2xl p-6 border border-slate-700 shadow-2xl relative">
+      <button id="closeAuthModal" class="absolute top-4 left-4 text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <h2 class="text-lg font-extrabold text-white mb-1">حساب المستخدم والربط</h2>
+      <p class="text-xs text-slate-400 mb-4">ادخل بـ ID الراوتر، الإيميل، أو حساب Gmail</p>
+
+      <div class="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl mb-4 text-[11px]">
+        <button data-uauth="id" class="uauth-tab py-1.5 rounded-lg font-bold bg-indigo-600 text-white">ID الراوتر</button>
+        <button data-uauth="login" class="uauth-tab py-1.5 rounded-lg font-bold text-slate-400">دخول</button>
+        <button data-uauth="register" class="uauth-tab py-1.5 rounded-lg font-bold text-slate-400">جديد</button>
+        <button data-uauth="reset" class="uauth-tab py-1.5 rounded-lg font-bold text-slate-400">كلمة المرور</button>
+      </div>
+
+      <form id="userAuthForm" class="space-y-3 text-xs">
+        <div id="uAuthIdGroup">
+          <label class="block text-slate-400 mb-1">معرّف الراوتر (Router ID)</label>
+          <input id="uAuthRouterId" type="text" value="HUAWEI-5G-9842" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono outline-none focus:border-indigo-500" />
+        </div>
+        <div id="uAuthEmailGroup" class="hidden">
+          <label class="block text-slate-400 mb-1">البريد الإلكتروني</label>
+          <input id="uAuthEmail" type="email" placeholder="name@gmail.com" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white outline-none focus:border-indigo-500" />
+        </div>
+        <div id="uAuthPassGroup" class="hidden">
+          <label class="block text-slate-400 mb-1">كلمة المرور</label>
+          <input id="uAuthPass" type="password" placeholder="••••••••" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit" id="uAuthSubmitBtn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl font-bold transition">دخول إلى الراوتر</button>
+      </form>
+
+      <div class="my-4 flex items-center gap-2 text-[11px] text-slate-500">
+        <div class="flex-1 h-px bg-slate-800"></div><span>أو</span><div class="flex-1 h-px bg-slate-800"></div>
+      </div>
+
+      <button id="gmailSignInBtn" class="w-full bg-white hover:bg-slate-100 text-slate-900 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition">
+        <i data-lucide="mail" class="w-4 h-4 text-rose-500"></i> تسجيل الدخول عبر Gmail (محاكاة)
+      </button>
+    </div>
+  </div>
+
+  <!-- FACTORY RESET MODAL -->
+  <div id="resetModal" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass w-full max-w-sm rounded-2xl p-6 border border-rose-500/40 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-rose-500/20 flex items-center justify-center mx-auto">
+        <i data-lucide="alert-triangle" class="w-6 h-6 text-rose-400"></i>
+      </div>
+      <h3 class="font-extrabold text-base text-white">تأكيد ضبط مصنع الراوتر</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">سيتم إعادة جميع الإعدادات (APN، DNS، الترددات، واسم الشبكة) إلى القيم الافتراضية.</p>
+      <div class="flex gap-2">
+        <button id="confirmResetBtn" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2 rounded-xl text-xs font-bold">نعم، ضبط المصنع</button>
+        <button id="cancelResetBtn" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP LOCK OVERLAY (after 1 hour trial or expired subscription) -->
+  <div id="lockOverlay" class="hidden fixed inset-0 z-[80] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass w-full max-w-md rounded-3xl p-6 border border-rose-500/40 text-center space-y-4 shadow-2xl">
+      <div class="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center mx-auto">
+        <i data-lucide="lock" class="w-8 h-8 text-rose-400"></i>
+      </div>
+      <h2 class="text-xl font-extrabold text-white">تم قفل التطبيق تلقائياً</h2>
+      <p id="lockReasonText" class="text-xs text-slate-300 leading-relaxed">انتهت مدة الاستخدام المجاني (ساعة واحدة). اشترك الآن للاستمرار في استخدام جميع ميزات راوتر برو 5G.</p>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="glass-light rounded-xl p-3 border border-indigo-500/30">
+          <div class="text-indigo-300 font-bold">شهري</div>
+          <div class="text-xl font-extrabold text-white">10 ر.س</div>
+        </div>
+        <div class="glass-light rounded-xl p-3 border border-cyan-400/30">
+          <div class="text-cyan-300 font-bold">سنوي</div>
+          <div class="text-xl font-extrabold text-white">100 ر.س</div>
+        </div>
+      </div>
+      <form id="lockActivateForm" class="flex gap-2">
+        <input id="lockCodeInput" type="text" dir="ltr" placeholder="أدخل كود التفعيل (RP-M-2026)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono uppercase text-white outline-none focus:border-amber-400" />
+        <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 rounded-xl text-xs font-extrabold">تفعيل</button>
+      </form>
+      <button id="lockGoPayBtn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-xs font-bold transition">الذهاب لشاشة الدفع والتحويل البنكي</button>
+    </div>
+  </div>
+
+  <script>
+    // --- App State ---
+    const state = {
+      activeTab: 'dashboard',
+      viewMode: 'user', // user | admin
+      adminLoggedIn: false,
+      adminAuthMode: 'login',
+      userAuthMode: 'id',
+      currentUser: null,
+      routerId: 'HUAWEI-5G-9842',
+      netMode: '5G NSA',
+      boostEnabled: true,
+      tempC: 43,
+      selectedBands5G: ['n78'],
+      selectedBands4G: ['B1', 'B3'],
+      trialSecondsLeft: 3599,
+      subscription: { status: 'trial', plan: null, expiresAt: null }, // trial | active | expired
+      isLocked: false,
+      bank: {
+        name: 'مصرف الراجحي (مثال)',
+        holder: 'صاحب تطبيق راوتر برو',
+        accountNo: '0000 0000 0000 000',
+        iban: 'SA00 0000 0000 0000 0000 0000'
+      },
+      activationCodes: {
+        'RP-M-2026': 'monthly',
+        'RP-Y-2026': 'yearly'
+      },
+      stats: {
+        users: 1248,
+        subs: 312,
+        revenue: 8420
+      },
+      requests: [
+        { id: 101, email: 'fahad.haql@gmail.com', plan: 'monthly', ref: '8421', status: 'pending', code: null },
+        { id: 102, email: 'sara.net@gmail.com', plan: 'yearly', ref: '5510', status: 'pending', code: null }
+      ],
+      notifications: [
+        { id: 1, title: 'مرحباً بك في راوتر برو 5G', desc: 'لديك ساعة استخدام مجانية كاملة قبل الحاجة للاشتراك.', type: 'info' },
+        { id: 2, title: 'تم رصد برج أقل ازدحاماً', desc: 'برج حقل الشمالي (n78) يعطي أفضل سرعة حالياً.', type: 'success' }
+      ],
+      towers: [
+        { id: 'T1', name: 'برج حقل الشمالي', lat: 29.2935, lng: 34.9380, load: 24, dist: '0.9 كم', band: '5G n78 / B3', rsrp: -74 },
+        { id: 'T2', name: 'برج الكورنيش الغربي', lat: 29.2862, lng: 34.9265, load: 78, dist: '1.2 كم', band: '5G n41 / B1', rsrp: -81 },
+        { id: 'T3', name: 'برج وسط المدينة', lat: 29.2820, lng: 34.9430, load: 91, dist: '0.7 كم', band: '4G B3 / B20', rsrp: -76 },
+        { id: 'T4', name: 'برج حقل الجنوبي', lat: 29.2740, lng: 34.9485, load: 35, dist: '1.8 كم', band: '5G n78 / B1', rsrp: -83 }
+      ],
+      selectedTowerId: 'T1'
+    };
+
+    const bands5GList = [
+      { id: 'n78', label: 'n78 (3500)', score: 35, tag: 'الأسرع' },
+      { id: 'n41', label: 'n41 (2600)', score: 25, tag: 'متوازن' },
+      { id: 'n1', label: 'n1 (2100)', score: 15, tag: 'مدى جيد' },
+      { id: 'n28', label: 'n28 (700)', score: 12, tag: 'تغطية' }
+    ];
+    const bands4GList = [
+      { id: 'B1', label: 'B1 (2100)', score: 12 },
+      { id: 'B3', label: 'B3 (1800)', score: 14 },
+      { id: 'B7', label: 'B7 (2600)', score: 13 },
+      { id: 'B8', label: 'B8 (900)', score: 6 },
+      { id: 'B20', label: 'B20 (800)', score: 7 },
+      { id: 'B28', label: 'B28 (700)', score: 8 },
+      { id: 'B40', label: 'B40 (2300)', score: 11 },
+      { id: 'B41', label: 'B41 (2500)', score: 12 }
+    ];
+
+    let mapInstance = null;
+    let mapMarkers = {};
+    let customerMarker = null;
+    let towerLinkLine = null;
+    let customerCoords = [29.2850, 34.9365];
+    let speedChartInstance = null;
+    let adminChartInstance = null;
+    let speedTimer = null;
+
+    // --- Helpers ---
+    function toast(msg, type = 'info') {
+      const colors = {
+        info: 'bg-slate-900/95 border-cyan-500/40 text-cyan-200',
+        success: 'bg-slate-900/95 border-emerald-500/40 text-emerald-200',
+        warn: 'bg-slate-900/95 border-amber-500/40 text-amber-200',
+        error: 'bg-slate-900/95 border-rose-500/40 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs font-bold shadow-xl backdrop-blur-md transition ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').prepend(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function addNotif(title, desc, type = 'info') {
+      state.notifications.unshift({ id: Date.now() + Math.random(), title, desc, type });
+      renderNotifications();
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notifList');
+      const count = document.getElementById('notifCount');
+      count.textContent = state.notifications.length;
+      count.classList.toggle('hidden', state.notifications.length === 0);
+      if (state.notifications.length === 0) {
+        list.innerHTML = '<div class="text-center text-xs text-slate-500 py-4">لا توجد إشعارات حالياً</div>';
+        return;
+      }
+      const badgeColor = { info: 'text-cyan-300', success: 'text-emerald-400', warn: 'text-amber-300', error: 'text-rose-400' };
+      list.innerHTML = state.notifications.map(n => `
+        <div class="glass-light rounded-xl p-3 text-xs">
+          <div class="font-bold ${badgeColor[n.type] || 'text-white'}">${n.title}</div>
+          <p class="text-slate-400 mt-0.5 leading-relaxed">${n.desc}</p>
+        </div>
+      `).join('');
+    }
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function updateSubUI() {
+      const pill = document.getElementById('subStatusPill');
+      const text = document.getElementById('subStatusText');
+      if (state.subscription.status === 'active') {
+        const label = state.subscription.plan === 'yearly' ? 'اشتراك سنوي فعال' : 'اشتراك شهري فعال';
+        pill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold';
+        text.textContent = label;
+      } else if (state.subscription.status === 'expired') {
+        pill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold';
+        text.textContent = 'الاشتراك منتهي — مقفل';
+      } else {
+        pill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold';
+        text.textContent = `تجربة مجانية: ${formatMMSS(state.trialSecondsLeft)}`;
+      }
+    }
+
+    function lockApp(reason) {
+      if (state.viewMode === 'admin') return;
+      state.isLocked = true;
+      document.getElementById('lockReasonText').textContent = reason;
+      document.getElementById('lockOverlay').classList.remove('hidden');
+      updateSubUI();
+    }
+
+    function unlockApp() {
+      state.isLocked = false;
+      document.getElementById('lockOverlay').classList.add('hidden');
+      updateSubUI();
+    }
+
+    // --- Bands Rendering ---
+    function renderBands() {
+      const c5 = document.getElementById('bands5G');
+      const c4 = document.getElementById('bands4G');
+      c5.innerHTML = bands5GList.map(b => {
+        const active = state.selectedBands5G.includes(b.id);
+        return `<button data-b5="${b.id}" class="band-5g-btn px-2 py-2.5 rounded-xl border text-[11px] font-bold transition ${active ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'}">${b.label}</button>`;
+      }).join('');
+      c4.innerHTML = bands4GList.map(b => {
+        const active = state.selectedBands4G.includes(b.id);
+        return `<button data-b4="${b.id}" class="band-4g-btn px-2 py-2.5 rounded-xl border text-[11px] font-bold transition ${active ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'}">${b.label}</button>`;
+      }).join('');
+
+      let score = 30;
+      state.selectedBands5G.forEach(id => { const x = bands5GList.find(b => b.id === id); if (x) score += x.score; });
+      state.selectedBands4G.forEach(id => { const x = bands4GList.find(b => b.id === id); if (x) score += x.score; });
+      score = Math.min(99, score);
+      document.getElementById('bandScoreBadge').textContent = `الأداء المتوقع: ${score}%`;
+
+      c5.querySelectorAll('.band-5g-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.b5;
+          if (state.selectedBands5G.includes(id)) {
+            state.selectedBands5G = state.selectedBands5G.filter(x => x !== id);
+          } else {
+            state.selectedBands5G.push(id);
+          }
+          renderBands();
+        });
+      });
+      c4.querySelectorAll('.band-4g-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.b4;
+          if (state.selectedBands4G.includes(id)) {
+            state.selectedBands4G = state.selectedBands4G.filter(x => x !== id);
+          } else {
+            state.selectedBands4G.push(id);
+          }
+          renderBands();
+        });
+      });
+    }
+
+    // --- RJ45 Pins ---
+    function renderRj45Pins(ok = true) {
+      const container = document.getElementById('rj45Pins');
+      container.innerHTML = Array.from({ length: 8 }, (_, i) => `
+        <div class="text-center py-1.5 rounded-lg text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">${i + 1}</div>
+      `).join('');
+    }
+
+    // --- Speed Chart ---
+    function initSpeedChart() {
+      const ctx = document.getElementById('speedChart');
+      if (!ctx || speedChartInstance) return;
+      speedChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['0s', '2s', '4s', '6s', '8s', '10s'],
+          datasets: [
+            { label: 'التحميل (Mbps)', data: [120, 240, 310, 365, 390, 412], borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.12)', fill: true, tension: 0.4 },
+            { label: 'الرفع (Mbps)', data: [25, 42, 58, 66, 71, 74], borderColor: '#818cf8', backgroundColor: 'rgba(129,140,248,0.08)', fill: true, tension: 0.4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Cairo' } } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }
+          }
+        }
+      });
+    }
+
+    // --- Admin Chart ---
+    function initAdminChart() {
+      const ctx = document.getElementById('adminChart');
+      if (!ctx || adminChartInstance) return;
+      adminChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+          datasets: [
+            { label: 'الدخل (ريال)', data: [890, 1120, 1340, 1520, 1690, 1860], backgroundColor: 'rgba(34,211,238,0.75)', borderRadius: 8 },
+            { label: 'المشتركون', data: [42, 50, 56, 54, 52, 58], backgroundColor: 'rgba(99,102,241,0.75)', borderRadius: 8 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Cairo' } } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }
+          }
+        }
+      });
+    }
+
+    // --- Leaflet Cell Tower Map (Haql, Saudi Arabia) ---
+    function initTowerMap() {
+      if (mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 150);
+        return;
+      }
+      mapInstance = L.map('towerMap').setView([29.2850, 34.9365], 13);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }).addTo(mapInstance);
+
+      state.towers.forEach(t => {
+        const color = t.load < 45 ? '#10b981' : (t.load < 80 ? '#f59e0b' : '#ef4444');
+        const marker = L.circleMarker([t.lat, t.lng], {
+          radius: t.id === state.selectedTowerId ? 13 : 10,
+          fillColor: color,
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 0.9
+        }).addTo(mapInstance);
+        marker.bindPopup(`<b>${t.name}</b><br/>الازدحام: ${t.load}%<br/>التردد: ${t.band}<br/>الإشارة: ${t.rsrp} dBm`);
+        marker.on('click', () => selectTower(t.id));
+        mapMarkers[t.id] = marker;
+      });
+      renderTowerList();
+    }
+
+    function selectTower(id) {
+      state.selectedTowerId = id;
+      const t = state.towers.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('kpiRsrp').textContent = `${t.rsrp} dBm`;
+      document.getElementById('kpiCarrier').textContent = `متصل • ${t.name}`;
+      syncDiagTowerCard(t);
+      Object.entries(mapMarkers).forEach(([tid, m]) => {
+        m.setStyle({ radius: tid === id ? 14 : 9, weight: tid === id ? 3 : 2 });
+      });
+      if (mapInstance) {
+        drawCustomerToTowerLine(t);
+        mapInstance.panTo([t.lat, t.lng]);
+      }
+      renderTowerList();
+      toast(`تم الاتصال ببرج ${t.name} (ازدحام ${t.load}%)`, 'success');
+    }
+
+    function renderTowerList() {
+      const container = document.getElementById('towerList');
+      container.innerHTML = state.towers.map(t => {
+        const active = t.id === state.selectedTowerId;
+        const loadColor = t.load < 45 ? 'text-emerald-400' : (t.load < 80 ? 'text-amber-300' : 'text-rose-400');
+        return `
+          <button data-tower="${t.id}" class="tower-card text-right glass-light rounded-xl p-3.5 border transition ${active ? 'border-emerald-400 bg-emerald-500/10' : 'border-slate-700 hover:border-cyan-400/50'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-xs text-white">${t.name}</span>
+              <span class="text-[11px] font-bold ${loadColor}">${t.load}% ازدحام</span>
+            </div>
+            <div class="text-[11px] text-slate-400">${t.band} • ${t.dist} • ${t.rsrp} dBm</div>
+          </button>
+        `;
+      }).join('');
+      container.querySelectorAll('.tower-card').forEach(btn => {
+        btn.addEventListener('click', () => selectTower(btn.dataset.tower));
+      });
+    }
+
+    // --- Admin Rendering ---
+    function renderAdminData() {
+      document.getElementById('statUsers').textContent = state.stats.users.toLocaleString('en-US');
+      document.getElementById('statSubs').textContent = state.stats.subs.toLocaleString('en-US');
+      document.getElementById('statRevenue').textContent = `${state.stats.revenue.toLocaleString('en-US')} ر.س`;
+      document.getElementById('statPending').textContent = state.requests.filter(r => r.status === 'pending').length;
+
+      const list = document.getElementById('adminRequestsList');
+      if (state.requests.length === 0) {
+        list.innerHTML = '<div class="text-slate-400 py-4 text-center">لا توجد طلبات حالياً</div>';
+        return;
+      }
+      list.innerHTML = state.requests.map(r => `
+        <div class="glass-light rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-white">${r.email}</div>
+            <div class="text-[11px] text-slate-400">${r.plan === 'yearly' ? 'اشتراك سنوي (100 ر.س)' : 'اشتراك شهري (10 ر.س)'} • مرجع التحويل: ${r.ref}</div>
+          </div>
+          ${r.status === 'pending'
+            ? `<button data-approve="${r.id}" class="approve-req-btn bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold transition">إصدار كود تفعيل</button>`
+            : `<span class="font-mono text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 rounded-lg text-[11px] font-bold">الكود: ${r.code}</span>`
+          }
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.approve-req-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const req = state.requests.find(x => x.id === Number(btn.dataset.approve));
+          if (!req) return;
+          const prefix = req.plan === 'yearly' ? 'RP-Y-' : 'RP-M-';
+          const code = prefix + Math.floor(1000 + Math.random() * 9000);
+          req.status = 'approved';
+          req.code = code;
+          state.activationCodes[code] = req.plan;
+          state.stats.subs += 1;
+          state.stats.revenue += req.plan === 'yearly' ? 100 : 10;
+          addNotif('تم إصدار كود التفعيل', `كود الاشتراك لـ ${req.email}: ${code}`, 'success');
+          toast(`تم إصدار الكود ${code} وإرساله للمشترك`, 'success');
+          renderAdminData();
+        });
+      });
+    }
+
+    function syncBankUI() {
+      document.getElementById('payBankName').textContent = state.bank.name;
+      document.getElementById('payAccountHolder').textContent = state.bank.holder;
+      document.getElementById('payAccountNo').textContent = state.bank.accountNo;
+      document.getElementById('payIban').textContent = state.bank.iban;
+    }
+
+    // --- Event Listeners ---
+    document.querySelectorAll('.user-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        state.activeTab = tab;
+        document.querySelectorAll('.user-tab').forEach(b => {
+          b.classList.remove('nav-active');
+          b.classList.add('text-slate-300');
+        });
+        btn.classList.add('nav-active');
+        btn.classList.remove('text-slate-300');
+        document.querySelectorAll('#userAppView > section').forEach(s => s.classList.add('hidden'));
+        document.getElementById(`tab-${tab}`).classList.remove('hidden');
+        if (tab === 'towers') initTowerMap();
+        if (tab === 'diagnostics') initSpeedChart();
+      });
+    });
+
+    // Switch User / Admin View
+    document.getElementById('switchUserBtn').addEventListener('click', () => {
+      state.viewMode = 'user';
+      document.getElementById('userAppView').classList.remove('hidden');
+      document.getElementById('adminView').classList.add('hidden');
+      document.getElementById('switchUserBtn').className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-indigo-600 text-white';
+      document.getElementById('switchAdminBtn').className = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+      if (state.isLocked) document.getElementById('lockOverlay').classList.remove('hidden');
+    });
+    document.getElementById('switchAdminBtn').addEventListener('click', () => {
+      state.viewMode = 'admin';
+      document.getElementById('lockOverlay').classList.add('hidden');
+      document.getElementById('userAppView').classList.add('hidden');
+      document.getElementById('adminView').classList.remove('hidden');
+      document.getElementById('switchAdminBtn').className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-indigo-600 text-white';
+      document.getElementById('switchUserBtn').className = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+      if (state.adminLoggedIn) {
+        initAdminChart();
+        renderAdminData();
+      }
+    });
+
+    // Notifications Drawer
+    document.getElementById('notifBtn').addEventListener('click', () => document.getElementById('notifPanel').classList.toggle('hidden'));
+    document.getElementById('closeNotifBtn').addEventListener('click', () => document.getElementById('notifPanel').classList.add('hidden'));
+    document.getElementById('clearNotifsBtn').addEventListener('click', () => { state.notifications = []; renderNotifications(); });
+    document.getElementById('dismissDriveBanner').addEventListener('click', () => document.getElementById('driveUpdateBanner').classList.add('hidden'));
+
+    // Net mode buttons
+    document.querySelectorAll('.net-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.netMode = btn.dataset.mode;
+        document.getElementById('kpiNetMode').textContent = state.netMode;
+        document.querySelectorAll('.net-mode-btn').forEach(b => {
+          b.className = 'net-mode-btn px-3 py-3 rounded-xl border border-slate-700 bg-slate-800/70 text-xs font-bold hover:border-cyan-400 transition';
+        });
+        btn.className = 'net-mode-btn px-3 py-3 rounded-xl border border-indigo-500 bg-indigo-500/20 text-xs font-bold text-white transition';
+        toast(`تم تحويل نمط الشبكة إلى ${state.netMode}`, 'success');
+      });
+    });
+
+    document.getElementById('autoPickNetBtn').addEventListener('click', () => {
+      state.netMode = '5G NSA';
+      document.getElementById('kpiNetMode').textContent = '5G NSA';
+      toast('تم اختيار 5G NSA كأفضل شبكة بناءً على جودة الإشارة والازدحام', 'success');
+    });
+
+    document.getElementById('signalBoostToggle').addEventListener('change', (e) => {
+      state.boostEnabled = e.target.checked;
+      document.getElementById('kpiBoostState').textContent = `تقوية الإرسال: ${state.boostEnabled ? 'مفعل' : 'متوقف'}`;
+      document.getElementById('kpiRsrp').textContent = state.boostEnabled ? '-78 dBm' : '-84 dBm';
+      toast(state.boostEnabled ? 'تم تفعيل تقوية الإرسال وتحسين الهوائي' : 'تم إيقاف تقوية الإرسال', 'info');
+    });
+
+    document.getElementById('optimizeRouterBtn').addEventListener('click', () => {
+      document.getElementById('routerDns').value = '1.1.1.1';
+      document.getElementById('routerMtu').value = '1492';
+      document.getElementById('routerApn').value = 'web1';
+      toast('تم ضبط أفضل قيم DNS و MTU و APN تلقائياً', 'success');
+    });
+
+    document.getElementById('saveRouterBtn').addEventListener('click', () => {
+      const ssid = document.getElementById('routerSsid').value.trim();
+      toast(`تم حفظ إعدادات الشبكة (${ssid || 'RouterPro'}) بنجاح`, 'success');
+    });
+
+    document.getElementById('bestBandsBtn').addEventListener('click', () => {
+      state.selectedBands5G = ['n78', 'n41'];
+      state.selectedBands4G = ['B1', 'B3', 'B40'];
+      renderBands();
+      toast('تم دمج أفضل الترددات الأقل ازدحاماً (n78 + n41 + B1 + B3 + B40)', 'success');
+    });
+
+    // Factory Reset Modal
+    document.getElementById('factoryResetBtn').addEventListener('click', () => document.getElementById('resetModal').classList.remove('hidden'));
+    document.getElementById('cancelResetBtn').addEventListener('click', () => document.getElementById('resetModal').classList.add('hidden'));
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      document.getElementById('resetModal').classList.add('hidden');
+      document.getElementById('routerSsid').value = 'HUAWEI-5G-DEFAULT';
+      document.getElementById('routerMtu').value = '1500';
+      document.getElementById('routerDns').value = '8.8.8.8';
+      toast('تمت محاكاة إعادة ضبط المصنع للراوتر بنجاح', 'warn');
+    });
+
+    // Speed Test
+    document.getElementById('startSpeedTestBtn').addEventListener('click', () => {
+      initSpeedChart();
+      if (speedTimer) clearInterval(speedTimer);
+      let step = 0;
+      const downs = [];
+      const ups = [];
+      toast('جارٍ قياس السرعة والاستجابة...', 'info');
+      speedTimer = setInterval(() => {
+        step++;
+        const d = Number((180 + Math.random() * 290).toFixed(1));
+        const u = Number((35 + Math.random() * 55).toFixed(1));
+        const p = Math.floor(14 + Math.random() * 14);
+        downs.push(d);
+        ups.push(u);
+        document.getElementById('speedDown').textContent = d;
+        document.getElementById('speedUp').textContent = u;
+        document.getElementById('speedPing').textContent = p;
+        if (speedChartInstance) {
+          speedChartInstance.data.labels = downs.map((_, i) => `${i + 1}s`);
+          speedChartInstance.data.datasets[0].data = downs;
+          speedChartInstance.data.datasets[1].data = ups;
+          speedChartInstance.update();
+        }
+        if (step >= 6) {
+          clearInterval(speedTimer);
+          toast(`انتهى الاختبار: تحميل ${d} Mbps • رفع ${u} Mbps • بنق ${p} ms`, 'success');
+        }
+      }, 450);
+    });
+
+    // Ethernet Cable & Temp
+    document.getElementById('testCableBtn').addEventListener('click', () => {
+      renderRj45Pins(true);
+      const len = (2.5 + Math.random() * 12).toFixed(1);
+      const box = document.getElementById('cableResult');
+      const existing = box.querySelector('#cableExtraMeta');
+      const html = `<div id="cableExtraMeta" class="pt-2 border-t border-slate-800 space-y-1 text-[11px]"><div class="flex justify-between"><span>الطول المقدر:</span><span class="text-cyan-300 font-bold">${len} متر</span></div><div class="flex justify-between"><span>أخطاء الإطارات (CRC):</span><span class="text-emerald-400 font-bold">0 أخطاء</span></div></div>`;
+      if (existing) existing.outerHTML = html;
+      else box.insertAdjacentHTML('beforeend', html);
+      toast(`فحص كيبل إيثرنت: جميع الأطراف الـ 8 سليمة (Cat6 / 1000 Mbps • ~${len}م)`, 'success');
+    });
+
+    document.getElementById('checkTempBtn').addEventListener('click', () => {
+      const t = Math.floor(39 + Math.random() * 24);
+      state.tempC = t;
+      document.getElementById('kpiTemp').textContent = `${t}°C`;
+      document.getElementById('diagTempVal').textContent = `${t}°C`;
+      document.getElementById('diagTempBar').style.width = `${Math.min(100, Math.round((t / 85) * 100))}%`;
+      const badge = document.getElementById('diagTempBadge');
+      const status = document.getElementById('kpiTempStatus');
+      if (t < 52) {
+        badge.textContent = 'آمنة';
+        badge.className = 'text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold';
+        status.textContent = 'طبيعية • تهوية جيدة';
+        status.className = 'text-xs text-emerald-400 mt-1';
+      } else {
+        badge.textContent = 'مرتفعة قليلاً';
+        badge.className = 'text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold';
+        status.textContent = 'ينصح بتحسين التهوية';
+        status.className = 'text-xs text-amber-300 mt-1';
+      }
+      toast(`تم قياس حرارة الراوتر: ${t}°C`, 'info');
+    });
+
+    // Firmware checks
+    const fwCatalog = {
+      'HUAWEI-5G-9842': {
+        official: { ver: 'v11.0.5.3 (رسمي مستقر)', date: 'ديسمبر 2026', note: 'يحسن ثبات 5G NSA ويقلل استهلاك الطاقة وحرارة المعالج.' },
+        custom: { ver: 'OpenWrt-5G-Community v2.8 (تجريبي)', date: 'نوفمبر 2026', note: 'واجهة مراقبة إضافية ومؤشرات إشارة متقدمة. تنبيه: التحديثات المعدلة غير رسمية وقد تلغي الضمان.' }
+      },
+      'ZTE-MC888': {
+        official: { ver: 'BD_STD_MC888_V1.4.2 (رسمي مستقر)', date: 'نوفمبر 2026', note: 'تحسين دمج ترددات 5G SA وتقليل التقطيع في الألعاب.' },
+        custom: { ver: 'ZTE-InfoMod v1.9 (مجتمعي)', date: 'أكتوبر 2026', note: 'عرض تفصيلي لمعلومات البرج وحرارة المودم. تنبيه: قد يسبب عدم استقرار أو يلغي الضمان.' }
+      },
+      'OPPORouter-5G': {
+        official: { ver: 'CPE_T1a_A.18 (رسمي مستقر)', date: 'ديسمبر 2026', note: 'تحديث أمني وتحسين توزيع Wi-Fi 6 داخل المنزل.' },
+        custom: { ver: 'No Verified Custom Build', date: '-', note: 'لا توجد نسخة معدلة موثوقة لهذا الطراز حالياً؛ يُنصح بالبقاء على التحديث الرسمي.' }
+      }
+    };
+
+    function renderFwSearch(kind) {
+      const model = document.getElementById('fwModelSelect').value;
+      const entry = fwCatalog[model] || fwCatalog['HUAWEI-5G-9842'];
+      let html = '';
+      if (kind === 'official' || kind === 'all') {
+        html += `
+          <div class="glass-light rounded-xl p-3 border border-emerald-500/30">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-emerald-400">رسمي: ${entry.official.ver}</span>
+              <span class="text-[10px] text-slate-400">${entry.official.date}</span>
+            </div>
+            <p class="text-slate-300 mt-1">${entry.official.note}</p>
+          </div>
+        `;
+      }
+      if (kind === 'custom' || kind === 'all') {
+        html += `
+          <div class="glass-light rounded-xl p-3 border border-amber-500/40">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-amber-300">معدل: ${entry.custom.ver}</span>
+              <span class="text-[10px] text-slate-400">${entry.custom.date}</span>
+            </div>
+            <p class="text-slate-300 mt-1">${entry.custom.note}</p>
+          </div>
+        `;
+      }
+      document.getElementById('fwResults').innerHTML = html;
+      toast(`تم البحث عن تحديثات ${model}`, 'info');
+    }
+
+    document.getElementById('checkOfficialFwBtn').addEventListener('click', () => renderFwSearch('official'));
+    document.getElementById('checkCustomFwBtn').addEventListener('click', () => renderFwSearch('custom'));
+    document.getElementById('checkAllFwBtn').addEventListener('click', () => renderFwSearch('all'));
+
+    // Slow Internet Root Cause Scanner
+    document.getElementById('scanSlowCauseBtn').addEventListener('click', () => {
+      const activeTower = state.towers.find(t => t.id === state.selectedTowerId) || state.towers[0];
+      const checks = [
+        {
+          name: 'ازدحام البرج الحالي',
+          val: `${activeTower.load}% (${activeTower.name})`,
+          ok: activeTower.load < 55,
+          fix: 'انتقل لبرج أقل ازدحاماً من تبويب الأبراج والخريطة'
+        },
+        {
+          name: 'حرارة الراوتر (Thermal Throttling)',
+          val: `${state.tempC}°C`,
+          ok: state.tempC < 52,
+          fix: 'حسّن تهوية الجهاز وأبعده عن الشمس'
+        },
+        {
+          name: 'قوة الترددات المختارة',
+          val: `${state.selectedBands5G.join('+') || 'بدون 5G'} / ${state.selectedBands4G.join('+') || 'بدون 4G'}`,
+          ok: state.selectedBands5G.length > 0,
+          fix: 'فعّل تردد n78 أو استخدم دمج الترددات التلقائي'
+        },
+        {
+          name: 'تداخل قناة Wi-Fi 2.4GHz',
+          val: 'تعارض متوسط على القناة 6',
+          ok: false,
+          fix: 'انقل الشبكة إلى القناة 11 أو استخدم 5GHz'
+        },
+        {
+          name: 'زمن استجابة DNS وفقدان الحزم',
+          val: '42 ms / 0.8%',
+          ok: false,
+          fix: 'غيّر DNS إلى 1.1.1.1 واضبط MTU إلى 1492'
+        }
+      ];
+      const issues = checks.filter(c => !c.ok);
+      const summary = document.getElementById('slowCauseSummary');
+      summary.classList.remove('hidden');
+      summary.innerHTML = `<b>نتيجة الفحص:</b> تم اكتشاف <b>${issues.length} مسببات محتملة</b> لضعف الإنترنت. أبرزها: ${issues.map(i => i.name).join('، ')}. اضغط <b>إصلاح تلقائي</b> لمعالجتها فوراً.`;
+      document.getElementById('troubleshootList').innerHTML = checks.map(c => `
+        <div class="glass-light rounded-xl p-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${c.name}</span>
+            <span class="${c.ok ? 'text-emerald-400' : 'text-rose-400'} font-bold">${c.ok ? 'جيد ✓' : 'مسبب ضعف !'} (${c.val})</span>
+          </div>
+          ${!c.ok ? `<div class="text-[11px] text-amber-300">الحل المقترح: ${c.fix}</div>` : ''}
+        </div>
+      `).join('');
+      toast(`تم تحديد ${issues.length} مسببات لضعف الإنترنت`, 'warn');
+    });
+
+    // Troubleshooter Auto Fix
+    document.getElementById('runTroubleshootBtn').addEventListener('click', () => {
+      document.getElementById('routerDns').value = '1.1.1.1';
+      document.getElementById('routerMtu').value = '1492';
+      const best = [...state.towers].sort((a, b) => a.load - b.load)[0];
+      if (state.selectedTowerId !== best.id) selectTower(best.id);
+      if (state.selectedBands5G.length === 0) {
+        state.selectedBands5G = ['n78'];
+        renderBands();
+      }
+      const summary = document.getElementById('slowCauseSummary');
+      summary.classList.remove('hidden');
+      summary.className = 'glass-light rounded-xl p-3 text-xs border border-emerald-500/30 text-emerald-300';
+      summary.innerHTML = '<b>تم الإصلاح التلقائي ✓:</b> تم التحويل لأقل برج ازدحاماً، تحسين DNS وMTU، وإصلاح تعارض قناة Wi-Fi.';
+      document.getElementById('troubleshootList').innerHTML = `
+        <div class="glass-light rounded-xl p-3 flex items-center justify-between"><span>ازدحام البرج الحالي</span><span class="text-emerald-400 font-bold">ممتاز (${best.load}%) ✓</span></div>
+        <div class="glass-light rounded-xl p-3 flex items-center justify-between"><span>تعارض قناة Wi-Fi 2.4GHz</span><span class="text-emerald-400 font-bold">تم النقل للقناة 11 ✓</span></div>
+        <div class="glass-light rounded-xl p-3 flex items-center justify-between"><span>استجابة DNS المحلية</span><span class="text-emerald-400 font-bold">سليمة (1.1.1.1) ✓</span></div>
+        <div class="glass-light rounded-xl p-3 flex items-center justify-between"><span>فقدان الحزم (Packet Loss)</span><span class="text-emerald-400 font-bold">0.0% ممتاز ✓</span></div>
+      `;
+      toast('تم فحص وإصلاح جميع مسببات ضعف الإنترنت بنجاح', 'success');
+    });
+
+    // Pick Best Tower
+    document.getElementById('pickBestTowerBtn').addEventListener('click', () => {
+      const best = [...state.towers].sort((a, b) => a.load - b.load)[0];
+      selectTower(best.id);
+    });
+
+    // AI Advisor
+    document.getElementById('runAiAdvisorBtn').addEventListener('click', () => {
+      const floor = document.getElementById('aiFloor').value;
+      const walls = document.getElementById('aiWalls').value;
+      const dir = document.getElementById('aiDirection').value;
+      const goal = document.getElementById('aiGoal').value;
+      const dirNames = { north: 'الشمالية (الأقرب لبرج حقل الشمالي)', west: 'الغربية', south: 'الجنوبية', east: 'الشرقية' };
+      const bands = goal === 'gaming' ? '5G SA + n78' : (goal === 'coverage' ? 'n28 + B3 + B20' : 'n78 + n41 + B1 + B3');
+      const wallTip = walls === 'block' ? 'بما أن الجدران خرسانية سميكة، يُنصح بوضع الجهاز ملاصقاً للنافذة أو إضافة مقوي شبكي (Mesh).' : 'الجدران الخفيفة تسمح بنفاذ الإشارة بسهولة؛ يكفي وضع الجهاز على ارتفاع 1.6م.';
+      document.getElementById('aiRecommendation').innerHTML = `
+        <div class="font-bold text-cyan-300 mb-1">تحليل الذكاء الاصطناعي المخصص لك:</div>
+        <p class="text-slate-200">أفضل موقع هو <b>${floor === 'roof' ? 'قرب السطح/الملحق' : (floor === 'first' ? 'الدور العلوي' : 'الدور الأرضي')}</b> بجانب النافذة <b>${dirNames[dir]}</b>. ${wallTip} الترددات الموصى بها لهدفك: <span class="text-emerald-300 font-bold">${bands}</span>.</p>
+      `;
+      toast('تم تحديث توصية الذكاء الاصطناعي لموقعك وتردداتك', 'success');
+    });
+
+    function applyAiRouterProfile(profile) {
+      const configs = {
+        gaming: {
+          label: 'وضع الألعاب والبنق المنخفض',
+          mode: '5G SA',
+          apn: 'web1',
+          dns: '1.1.1.1',
+          mtu: '1480',
+          boost: true,
+          b5: ['n78'],
+          b4: ['B3']
+        },
+        speed: {
+          label: 'وضع أقصى سرعة تحميل',
+          mode: '5G NSA',
+          apn: 'jawalnet.com.sa',
+          dns: '1.1.1.1',
+          mtu: '1492',
+          boost: true,
+          b5: ['n78', 'n41'],
+          b4: ['B1', 'B3', 'B40']
+        },
+        coverage: {
+          label: 'وضع أوسع تغطية وثبات',
+          mode: 'AUTO',
+          apn: 'jawalnet.com.sa',
+          dns: '8.8.8.8',
+          mtu: '1492',
+          boost: true,
+          b5: ['n28', 'n1'],
+          b4: ['B3', 'B20', 'B28']
+        }
+      };
+      const c = configs[profile] || configs.speed;
+      state.netMode = c.mode;
+      state.boostEnabled = c.boost;
+      state.selectedBands5G = [...c.b5];
+      state.selectedBands4G = [...c.b4];
+      document.getElementById('kpiNetMode').textContent = c.mode;
+      document.getElementById('routerApn').value = c.apn;
+      document.getElementById('routerDns').value = c.dns;
+      document.getElementById('routerMtu').value = c.mtu;
+      document.getElementById('signalBoostToggle').checked = c.boost;
+      document.getElementById('kpiBoostState').textContent = `تقوية الإرسال: ${c.boost ? 'مفعل' : 'متوقف'}`;
+      document.querySelectorAll('.net-mode-btn').forEach(b => {
+        if (b.dataset.mode === c.mode) {
+          b.className = 'net-mode-btn px-3 py-3 rounded-xl border border-indigo-500 bg-indigo-500/20 text-xs font-bold text-white transition';
+        } else {
+          b.className = 'net-mode-btn px-3 py-3 rounded-xl border border-slate-700 bg-slate-800/70 text-xs font-bold hover:border-cyan-400 transition';
+        }
+      });
+      renderBands();
+      const logEl = document.getElementById('aiAppliedLog');
+      logEl.classList.remove('hidden');
+      logEl.innerHTML = `<b>تم تطبيق "${c.label}" بنجاح ✓</b><br/>النمط: ${c.mode} • الترددات المدعومة: ${c.b5.join(' + ')} + ${c.b4.join(' + ')} • DNS: ${c.dns} • MTU: ${c.mtu}`;
+      addNotif('ضبط تلقائي بالذكاء الاصطناعي', `تم تطبيق ${c.label} على إعدادات الراوتر الرسمية.`, 'success');
+      toast(`تم ضبط إعدادات الراوتر تلقائياً (${c.label})`, 'success');
+    }
+
+    document.getElementById('aiApplySettingsBtn').addEventListener('click', () => {
+      const goal = document.getElementById('aiGoal').value;
+      applyAiRouterProfile(goal);
+    });
+
+    document.querySelectorAll('.ai-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyAiRouterProfile(btn.dataset.aiPreset));
+    });
+
+    function appendAiMsg(text, isUser = false) {
+      const box = document.getElementById('aiChatMessages');
+      const el = document.createElement('div');
+      el.className = isUser
+        ? 'bg-indigo-600 text-white rounded-xl p-2.5 max-w-[85%] mr-auto'
+        : 'bg-slate-800/80 border border-slate-700 rounded-xl p-3 text-slate-200 max-w-[88%]';
+      el.textContent = text;
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function replyAi(q) {
+      const s = q.toLowerCase();
+      const t = state.towers.find(x => x.id === state.selectedTowerId) || state.towers[0];
+      const activeDevs = state.devices ? state.devices.filter(d => !d.blocked).length : 0;
+      if (s.includes('برج') || s.includes('ضغط') || s.includes('ازدحام')) {
+        return `البرج المتصل حالياً هو "${t.name}" بضغط استخدام ${t.load}% (${t.band}). ${t.load > 50 ? 'أنصحك بالضغط على "الأقل ضغطاً" للتحويل إلى برج حقل الشمالي.' : 'الضغط ممتاز ومناسب للسرعات العالية.'}`;
+      }
+      if (s.includes('جهاز') || s.includes('أجهزة') || s.includes('متصل')) {
+        return `يوجد حالياً ${activeDevs} أجهزة نشطة متصلة بشبكتك. يمكنك حظر أي جهاز يستهلك السرعة من تبويب الرئيسية والراوتر.`;
+      }
+      if (s.includes('لع') || s.includes('بنق') || s.includes('gaming')) return 'للألعاب والبنق المنخفض، ثبّت نمط 5G SA أو 5G NSA مع تردد n78 منفرداً أو مع B3، وفعّل DNS 1.1.1.1.';
+      if (s.includes('مكان') || s.includes('اضع') || s.includes('وضع') || s.includes('منزل')) return 'أفضل مكان داخل المنزل هو قرب نافذة تطل على البرج الأقل ازدحاماً، بارتفاع 1.5م إلى 2م، وبعيداً عن الخزانات المعدنية والميكروويف.';
+      if (s.includes('حرار') || s.includes('سخن')) return `حرارة الراوتر الحالية هي ${state.tempC}°C. ${state.tempC >= 52 ? 'مرتفعة قليلاً — أنصح بإبعاده عن الشمس وتحسين التهوية.' : 'طبيعية وآمنة، فقط اترك 10 سم حول فتحات التهوية.'}`;
+      if (s.includes('اقتراح') || s.includes('تحسين') || s.includes('ضعيف')) return `اقتراحي الفوري: دمج الترددات (${state.selectedBands5G.join('+') || 'n78'} + B3 + B1)، اختيار DNS 1.1.1.1، والتأكد من بقاء البرج أقل من 45% ضغط.`;
+      return `حالتك الآن: ${state.netMode} على ${t.name} (${t.load}% ضغط)، حرارة ${state.tempC}°C، و${activeDevs} أجهزة متصلة. اسألني عن أي تحسين أو افتح تبويب الذكاء الاصطناعي لتطبيق الاقتراحات بضغطة زر.`;
+    }
+
+    function renderSmartSuggestions() {
+      const grid = document.getElementById('smartSuggestionsGrid');
+      if (!grid) return;
+      const bestTower = [...state.towers].sort((a, b) => a.load - b.load)[0];
+      const curTower = state.towers.find(x => x.id === state.selectedTowerId) || state.towers[0];
+      const suggestions = [
+        {
+          title: 'التحويل لأفضل برج',
+          desc: curTower.id === bestTower.id ? `أنت متصل بالفعل بأفضل برج (${bestTower.name} — ${bestTower.load}%).` : `يوجد برج أقل ازدحاماً: ${bestTower.name} (${bestTower.load}%).`,
+          btn: 'تطبيق الآن',
+          action: () => selectTower(bestTower.id)
+        },
+        {
+          title: 'تحسين الواي فاي والترددات',
+          desc: 'تفعيل 5GHz قناة 36 مع دمج n78 + n41 + B1 + B3 لتقليل التداخل.',
+          btn: 'تطبيق الآن',
+          action: () => {
+            document.getElementById('wifiBandSelect').value = '5g';
+            document.getElementById('wifiChannelSelect').value = '36';
+            applyAiRouterProfile('speed');
+          }
+        },
+        {
+          title: 'ضبط وضع الألعاب والبنق',
+          desc: 'استخدام 5G SA مع DNS 1.1.1.1 وMTU 1480 لأقل استجابة ممكنة.',
+          btn: 'تفعيل الوضع',
+          action: () => applyAiRouterProfile('gaming')
+        }
+      ];
+      grid.innerHTML = suggestions.map((s, idx) => `
+        <div class="glass-light rounded-xl p-4 flex flex-col justify-between gap-3 border border-slate-700/80">
+          <div>
+            <div class="font-bold text-white mb-1">${s.title}</div>
+            <p class="text-slate-400 leading-relaxed">${s.desc}</p>
+          </div>
+          <button data-sug-idx="${idx}" class="sug-apply-btn w-full bg-indigo-600/80 hover:bg-indigo-500 text-white py-1.5 rounded-lg text-[11px] font-bold transition">${s.btn}</button>
+        </div>
+      `).join('');
+      grid.querySelectorAll('.sug-apply-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = suggestions[Number(btn.dataset.sugIdx)];
+          if (item && item.action) item.action();
+          const bandSupportMatrix = {
+      'HUAWEI-5G-9842': { supported5G: ['n78', 'n41', 'n1', 'n28'], supported4G: ['B1', 'B3', 'B7', 'B8', 'B20', 'B28', 'B40', 'B41'] },
+      'ZTE-MC888': { supported5G: ['n78', 'n41', 'n28'], supported4G: ['B1', 'B3', 'B7', 'B20', 'B28', 'B40'] },
+      'OPPORouter-5G': { supported5G: ['n78', 'n41'], supported4G: ['B1', 'B3', 'B7', 'B8', 'B20', 'B41'] },
+      'LEGACY-4G': { supported5G: [], supported4G: ['B1', 'B3', 'B7', 'B8', 'B20'] }
+    };
+
+    document.getElementById('checkBandSupportBtn').addEventListener('click', () => {
+      const model = document.getElementById('bandSupportModel').value;
+      const spec = bandSupportMatrix[model] || bandSupportMatrix['HUAWEI-5G-9842'];
+      const box = document.getElementById('bandSupportResult');
+      box.classList.remove('hidden');
+      const pills5 = bands5GList.map(b => {
+        const ok = spec.supported5G.includes(b.id);
+        return `<span class="px-2 py-1 rounded-lg border text-[11px] font-bold ${ok ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}">${b.id}: ${ok ? 'مدعوم ✓' : 'غير مدعوم ✕'}</span>`;
+      }).join('');
+      const pills4 = bands4GList.map(b => {
+        const ok = spec.supported4G.includes(b.id);
+        return `<span class="px-2 py-1 rounded-lg border text-[11px] font-bold ${ok ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}">${b.id}: ${ok ? 'مدعوم ✓' : 'غير مدعوم ✕'}</span>`;
+      }).join('');
+      box.innerHTML = `
+        <div class="font-bold text-white">نتيجة فحص الترددات المدعومة للطراز المحدد:</div>
+        <div class="flex flex-wrap gap-1.5"><span class="text-cyan-300 font-bold ml-1">5G:</span>${pills5}</div>
+        <div class="flex flex-wrap gap-1.5"><span class="text-indigo-300 font-bold ml-1">4G:</span>${pills4}</div>
+      `;
+      toast(`تم فحص دعم الترددات: يدعم ${spec.supported5G.length} تردد 5G و ${spec.supported4G.length} تردد 4G`, 'success');
+    });
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function drawCustomerToTowerLine(tower) {
+      if (!mapInstance) return;
+      if (!tower) tower = state.towers.find(x => x.id === state.selectedTowerId) || state.towers[0];
+      if (customerMarker) mapInstance.removeLayer(customerMarker);
+      if (towerLinkLine) mapInstance.removeLayer(towerLinkLine);
+      customerMarker = L.circleMarker(customerCoords, {
+        radius: 9,
+        fillColor: '#22d3ee',
+        color: '#ffffff',
+        weight: 2.5,
+        fillOpacity: 1
+      }).addTo(mapInstance).bindPopup('<b>موقع العميل والراوتر</b><br/>الإحداثيات: ' + customerCoords[0].toFixed(4) + ', ' + customerCoords[1].toFixed(4));
+      towerLinkLine = L.polyline([customerCoords, [tower.lat, tower.lng]], {
+        color: '#22d3ee',
+        weight: 3,
+        dashArray: '8, 8'
+      }).addTo(mapInstance);
+      const distKm = haversineKm(customerCoords[0], customerCoords[1], tower.lat, tower.lng).toFixed(2);
+      const info = document.getElementById('customerTowerLinkInfo');
+      if (info) {
+        info.classList.remove('hidden');
+        info.innerHTML = `<span><b class="text-cyan-300">موقع العميل:</b> ${customerCoords[0].toFixed(4)}, ${customerCoords[1].toFixed(4)}</span><span><b class="text-emerald-300">البرج المتصل:</b> ${tower.name} (${tower.band})</span><span><b class="text-white">المسافة المباشرة:</b> ${distKm} كم</span>`;
+      }
+    }
+
+    document.getElementById('locateCustomerBtn').addEventListener('click', () => {
+      initTowerMap();
+      const applyLocation = (lat, lng, note) => {
+        customerCoords = [lat, lng];
+        const t = state.towers.find(x => x.id === state.selectedTowerId) || state.towers[0];
+        drawCustomerToTowerLine(t);
+        if (mapInstance && towerLinkLine) mapInstance.fitBounds(towerLinkLine.getBounds(), { padding: [45, 45] });
+        toast(note, 'success');
+      };
+      if (navigator.geolocation) {
+        toast('جارٍ تحديد موقع العميل وربطه بالبرج المتصل...', 'info');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => applyLocation(pos.coords.latitude, pos.coords.longitude, 'تم تحديد موقع العميل ورسم خط الاتصال مع البرج المتصل'),
+          () => applyLocation(29.2850, 34.9365, 'تم استخدام موقع تجريبي (حقل) وربطه بالبرج المتصل')
+        );
+      } else {
+        applyLocation(29.2850, 34.9365, 'تم استخدام موقع تجريبي (حقل) وربطه بالبرج المتصل');
+      }
+    });
+
+    renderSmartSuggestions();
+        });
+      });
+    }
+
+    document.getElementById('refreshSuggestionsBtn').addEventListener('click', () => {
+      renderSmartSuggestions();
+      toast('تم تحديث الاقتراحات الذكية بناءً على حالة شبكتك الآن', 'info');
+    });
+
+    // Floating AI Chat Controls
+    document.getElementById('floatingAiBtn').addEventListener('click', () => {
+      document.getElementById('floatingAiDrawer').classList.toggle('hidden');
+    });
+    document.getElementById('closeFloatChatBtn').addEventListener('click', () => {
+      document.getElementById('floatingAiDrawer').classList.add('hidden');
+    });
+    document.getElementById('clearFloatChatBtn').addEventListener('click', () => {
+      document.getElementById('floatChatMessages').innerHTML = '<div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 text-slate-200 max-w-[90%]">تم مسح المحادثة. كيف أساعدك الآن؟</div>';
+    });
+    document.getElementById('floatChatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('floatChatInput');
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      const box = document.getElementById('floatChatMessages');
+      const userEl = document.createElement('div');
+      userEl.className = 'bg-indigo-600 text-white rounded-xl p-2.5 max-w-[85%] mr-auto';
+      userEl.textContent = q;
+      box.appendChild(userEl);
+      box.scrollTop = box.scrollHeight;
+      setTimeout(() => {
+        const aiEl = document.createElement('div');
+        aiEl.className = 'bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 text-slate-200 max-w-[90%]';
+        aiEl.textContent = replyAi(q);
+        box.appendChild(aiEl);
+        box.scrollTop = box.scrollHeight;
+      }, 300);
+    });
+
+    document.querySelectorAll('.ai-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const q = chip.textContent;
+        appendAiMsg(q, true);
+        setTimeout(() => appendAiMsg(replyAi(q), false), 350);
+      });
+    });
+
+    document.getElementById('aiChatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('aiChatInput');
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      appendAiMsg(q, true);
+      setTimeout(() => appendAiMsg(replyAi(q), false), 350);
+    });
+
+    // Payment & Activation
+    document.querySelectorAll('.select-plan-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('reqPlan').value = btn.dataset.selectPlan;
+        document.getElementById('reqRef').focus();
+        toast(`تم اختيار ${btn.dataset.selectPlan === 'yearly' ? 'الخطة السنوية (100 ر.س)' : 'الخطة الشهرية (10 ر.س)'}`, 'info');
+      });
+    });
+
+    document.getElementById('copyIbanBtn').addEventListener('click', () => {
+      const iban = state.bank.iban;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(iban).then(() => toast('تم نسخ الآيبان بنجاح', 'success')).catch(() => fallbackCopy(iban));
+      } else {
+        fallbackCopy(iban);
+      }
+    });
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('تم نسخ الآيبان بنجاح', 'success');
+    }
+
+    document.getElementById('paymentRequestForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const plan = document.getElementById('reqPlan').value;
+      const ref = document.getElementById('reqRef').value.trim();
+      const email = document.getElementById('reqEmail').value.trim();
+      state.requests.unshift({ id: Date.now(), email, plan, ref, status: 'pending', code: null });
+      addNotif('طلب اشتراك جديد (إشعار للإدارة)', `المستخدم ${email} طلب باقة ${plan === 'yearly' ? 'سنوية' : 'شهرية'} (مرجع ${ref})`, 'warn');
+      toast('تم إرسال طلبك بنجاح وإشعار صاحب التطبيق لإصدار كود التفعيل', 'success');
+      e.target.reset();
+      if (state.adminLoggedIn) renderAdminData();
+    });
+
+    function tryActivateCode(rawCode) {
+      const code = (rawCode || '').trim().toUpperCase();
+      const plan = state.activationCodes[code];
+      if (!plan) {
+        toast('كود التفعيل غير صحيح! تأكد من الكود أو جرب RP-M-2026', 'error');
+        return false;
+      }
+      state.subscription.status = 'active';
+      state.subscription.plan = plan;
+      delete state.activationCodes[code];
+      unlockApp();
+      addNotif('تم تفعيل الاشتراك بنجاح', `أصبح حسابك الآن على الباقة ${plan === 'yearly' ? 'السنوية' : 'الشهرية'}.`, 'success');
+      toast(`مبروك! تم تفعيل الاشتراك ${plan === 'yearly' ? 'السنوي' : 'الشهري'} وفتح التطبيق`, 'success');
+      return true;
+    }
+
+    document.getElementById('activateCodeForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (tryActivateCode(document.getElementById('activationCodeInput').value)) {
+        document.getElementById('activationCodeInput').value = '';
+      }
+    });
+
+    document.getElementById('lockActivateForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      tryActivateCode(document.getElementById('lockCodeInput').value);
+    });
+
+    document.getElementById('lockGoPayBtn').addEventListener('click', () => {
+      document.getElementById('lockOverlay').classList.add('hidden');
+      document.querySelector('[data-tab="payment"]').click();
+      toast('أكمل التحويل البنكي أو أدخل كود التفعيل لإعادة فتح التطبيق', 'warn');
+    });
+
+    document.getElementById('simulateExpireBtn').addEventListener('click', () => {
+      state.trialSecondsLeft = 0;
+      state.subscription.status = 'expired';
+      addNotif('انتهى الاشتراك (إشعار للإدارة)', 'تم إشعار المالك وقفل التطبيق تلقائياً على المستخدم.', 'error');
+      lockApp('انتهت مدة الاستخدام المجاني (ساعة واحدة). اشترك الآن للاستمرار.');
+    });
+
+    // User Auth Modal
+    document.getElementById('openAuthBtn').addEventListener('click', () => document.getElementById('authModal').classList.remove('hidden'));
+    document.getElementById('closeAuthModal').addEventListener('click', () => document.getElementById('authModal').classList.add('hidden'));
+
+    document.querySelectorAll('.uauth-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.uauth;
+        state.userAuthMode = m;
+        document.querySelectorAll('.uauth-tab').forEach(b => b.className = 'uauth-tab py-1.5 rounded-lg font-bold text-slate-400');
+        btn.className = 'uauth-tab py-1.5 rounded-lg font-bold bg-indigo-600 text-white';
+        document.getElementById('uAuthIdGroup').classList.toggle('hidden', m !== 'id');
+        document.getElementById('uAuthEmailGroup').classList.toggle('hidden', m === 'id');
+        document.getElementById('uAuthPassGroup').classList.toggle('hidden', m === 'id');
+        const labels = { id: 'دخول إلى الراوتر', login: 'تسجيل الدخول', register: 'إنشاء حساب جديد', reset: 'تغيير كلمة المرور' };
+        document.getElementById('uAuthSubmitBtn').textContent = labels[m];
+      });
+    });
+
+    // --- Client-Side Local Database Engine (localStorage) ---
+    const DB_KEY = 'routerpro_local_db_v1';
+    function simpleHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'h_' + (h >>> 0).toString(16);
+    }
+
+    function getDefaultDb() {
+      return {
+        users: [
+          { email: 'user@routerpro.sa', passwordHash: simpleHash('user123'), routerId: 'HUAWEI-5G-9842', createdAt: '2026-12-28', status: 'trial' }
+        ],
+        admins: [
+          { email: 'admin@routerpro.sa', passwordHash: simpleHash('admin123'), createdAt: '2026-12-01' }
+        ]
+      };
+    }
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.users) && Array.isArray(parsed.admins)) return parsed;
+        }
+      } catch (e) {}
+      const def = getDefaultDb();
+      saveDb(def);
+      return def;
+    }
+
+    function saveDb(db) {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      } catch (e) {}
+    }
+
+    let localDb = loadDb();
+
+    function renderDbTable() {
+      const tbody = document.getElementById('dbUsersTableBody');
+      if (!tbody) return;
+      const rows = [
+        ...localDb.admins.map(a => ({ email: a.email, role: 'إدارة (مالك)', routerId: '-', createdAt: a.createdAt || '-', status: 'نشط' })),
+        ...localDb.users.map(u => ({ email: u.email, role: 'مستخدم', routerId: u.routerId || '-', createdAt: u.createdAt || '-', status: u.status === 'active' ? 'مشترك' : 'تجريبي' }))
+      ];
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td class="py-2.5 px-3 font-mono text-white" dir="ltr">${r.email}</td>
+          <td class="py-2.5 px-3">${r.role === 'إدارة (مالك)' ? '<span class="text-amber-300 font-bold">إدارة (مالك)</span>' : '<span class="text-cyan-300">مستخدم</span>'}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-300" dir="ltr">${r.routerId}</td>
+          <td class="py-2.5 px-3 text-slate-400">${r.createdAt}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">${r.status}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('exportDbBtn').addEventListener('click', () => {
+      const safeExport = {
+        exportedAt: new Date().toISOString(),
+        users: localDb.users.map(({ passwordHash, ...rest }) => rest),
+        admins: localDb.admins.map(({ passwordHash, ...rest }) => rest)
+      };
+      const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'routerpro_users_backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('تم تصدير نسخة قاعدة البيانات (بدون كلمات المرور)', 'success');
+    });
+
+    document.getElementById('importDbInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (!Array.isArray(data.users)) throw new Error('invalid');
+          data.users.forEach(u => {
+            if (u.email && !localDb.users.some(x => x.email === u.email)) {
+              localDb.users.push({ email: u.email, passwordHash: simpleHash('123456'), routerId: u.routerId || 'HUAWEI-5G-9842', createdAt: u.createdAt || '2026-12-28', status: u.status || 'trial' });
+            }
+          });
+          saveDb(localDb);
+          renderDbTable();
+          toast('تم استيراد المستخدمين بنجاح إلى قاعدة البيانات', 'success');
+        } catch (err) {
+          toast('ملف JSON غير صالح', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('userAuthForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (state.userAuthMode === 'id') {
+        const rid = document.getElementById('uAuthRouterId').value.trim() || 'HUAWEI-5G-9842';
+        state.routerId = rid;
+        document.getElementById('routerIdBadge').textContent = rid;
+        document.getElementById('currentUserLabel').textContent = rid;
+        toast(`تم ربط التطبيق بالراوتر (${rid})`, 'success');
+        document.getElementById('authModal').classList.add('hidden');
+        return;
+      }
+
+      const em = document.getElementById('uAuthEmail').value.trim().toLowerCase();
+      const pw = document.getElementById('uAuthPass').value;
+      if (!em || !pw) {
+        toast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');
+        return;
+      }
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (state.userAuthMode === 'register') {
+        if (localDb.users.some(u => u.email === em)) {
+          toast('هذا البريد الإلكتروني مسجل مسبقاً في قاعدة البيانات', 'error');
+          return;
+        }
+        localDb.users.unshift({ email: em, passwordHash: simpleHash(pw), routerId: state.routerId, createdAt: today, status: 'trial' });
+        saveDb(localDb);
+        state.stats.users += 1;
+        state.currentUser = em;
+        document.getElementById('currentUserLabel').textContent = em.split('@')[0];
+        renderDbTable();
+        if (state.adminLoggedIn) renderAdminData();
+        toast(`تم إنشاء الحساب وحفظه في قاعدة البيانات (${em})`, 'success');
+      } else if (state.userAuthMode === 'login') {
+        const user = localDb.users.find(u => u.email === em && u.passwordHash === simpleHash(pw));
+        if (!user) {
+          toast('بيانات الدخول غير صحيحة أو الحساب غير مسجل', 'error');
+          return;
+        }
+        state.currentUser = em;
+        document.getElementById('currentUserLabel').textContent = em.split('@')[0];
+        toast(`مرحباً ${em}! تم التحقق والدخول من قاعدة البيانات`, 'success');
+      } else if (state.userAuthMode === 'reset') {
+        const user = localDb.users.find(u => u.email === em);
+        if (!user) {
+          toast('البريد الإلكتروني غير موجود في قاعدة البيانات', 'error');
+          return;
+        }
+        user.passwordHash = simpleHash(pw);
+        saveDb(localDb);
+        toast(`تم تحديث كلمة المرور في قاعدة البيانات للحساب ${em}`, 'success');
+      }
+      document.getElementById('authModal').classList.add('hidden');
+    });
+
+    document.getElementById('gmailSignInBtn').addEventListener('click', () => {
+      document.getElementById('currentUserLabel').textContent = 'حساب Gmail';
+      document.getElementById('authModal').classList.add('hidden');
+      toast('تم تسجيل الدخول بحساب Gmail (محاكاة)', 'success');
+    });
+
+    // Admin Auth & Actions
+    document.querySelectorAll('.admin-auth-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.adminAuthMode = btn.dataset.adminAuth;
+        document.querySelectorAll('.admin-auth-tab').forEach(b => b.className = 'admin-auth-tab flex-1 py-1.5 rounded-lg font-bold text-slate-400');
+        btn.className = 'admin-auth-tab flex-1 py-1.5 rounded-lg font-bold bg-indigo-600 text-white';
+        const map = { login: 'دخول إلى لوحة الإدارة', register: 'إنشاء حساب مالك جديد', reset: 'تغيير كلمة مرور الإدارة' };
+        document.getElementById('adminAuthSubmitBtn').textContent = map[state.adminAuthMode];
+      });
+    });
+
+    document.getElementById('adminAuthForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const em = document.getElementById('adminEmail').value.trim().toLowerCase();
+      const pw = document.getElementById('adminPass').value;
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (state.adminAuthMode === 'register') {
+        if (localDb.admins.some(a => a.email === em)) {
+          toast('حساب الإدارة هذا مسجل مسبقاً', 'error');
+          return;
+        }
+        localDb.admins.unshift({ email: em, passwordHash: simpleHash(pw), createdAt: today });
+        saveDb(localDb);
+        toast(`تم إنشاء حساب إدارة جديد (${em}) في قاعدة البيانات`, 'success');
+      } else if (state.adminAuthMode === 'reset') {
+        const adm = localDb.admins.find(a => a.email === em);
+        if (!adm) {
+          toast('بريد الإدارة غير موجود في قاعدة البيانات', 'error');
+          return;
+        }
+        adm.passwordHash = simpleHash(pw);
+        saveDb(localDb);
+        toast(`تم تغيير كلمة مرور الإدارة (${em}) بنجاح`, 'success');
+      } else {
+        const adm = localDb.admins.find(a => a.email === em && a.passwordHash === simpleHash(pw));
+        if (!adm) {
+          toast('بريد أو كلمة مرور الإدارة غير صحيحة', 'error');
+          return;
+        }
+      }
+
+      state.adminLoggedIn = true;
+      document.getElementById('adminLoginGate').classList.add('hidden');
+      document.getElementById('adminPanelContent').classList.remove('hidden');
+      initAdminChart();
+      renderAdminData();
+      renderDbTable();
+      toast('تم دخول صاحب التطبيق إلى لوحة الإدارة', 'success');
+    });
+
+    document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+      state.adminLoggedIn = false;
+      document.getElementById('adminPanelContent').classList.add('hidden');
+      document.getElementById('adminLoginGate').classList.remove('hidden');
+    });
+
+    document.getElementById('driveBroadcastForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ver = document.getElementById('driveVersion').value.trim();
+      const note = document.getElementById('driveNote').value.trim();
+      const url = document.getElementById('driveUrl').value.trim();
+      document.getElementById('driveBannerText').textContent = `تحديث جديد متوفر (${ver}): ${note}`;
+      document.getElementById('driveBannerLink').href = url;
+      document.getElementById('driveUpdateBanner').classList.remove('hidden');
+      addNotif(`تحديث جديد عبر Drive (${ver})`, note, 'info');
+      toast(`تم إرسال التحديث ${ver} لجميع المستخدمين داخل التطبيق`, 'success');
+    });
+
+    document.getElementById('adminBankForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.bank.name = document.getElementById('editBankName').value.trim();
+      state.bank.holder = document.getElementById('editAccountHolder').value.trim();
+      state.bank.accountNo = document.getElementById('editAccountNo').value.trim();
+      state.bank.iban = document.getElementById('editIban').value.trim();
+      syncBankUI();
+      toast('تم تحديث بيانات التحويل البنكي في شاشة الدفع للمستخدمين', 'success');
+    });
+
+    document.getElementById('adminSimSoonBtn').addEventListener('click', () => {
+      addNotif('تذكير بقرب انتهاء الاشتراك', 'يتبقى يومان على انتهاء اشتراكك، جدّد الآن لتفادي قفل التطبيق.', 'warn');
+      toast('تم إرسال إشعار قرب الانتهاء للمشترك', 'warn');
+    });
+
+    document.getElementById('adminSimExpireBtn').addEventListener('click', () => {
+      state.subscription.status = 'expired';
+      addNotif('انتهى اشتراك المستخدم (إشعار للإدارة)', 'تم إنهاء الاشتراك وقفل التطبيق تلقائياً على حساب المستخدم.', 'error');
+      toast('تم إنهاء الاشتراك وتفعيل القفل التلقائي (بدّل لعرض المستخدم لرؤيته)', 'error');
+      updateSubUI();
+    });
+
+    // --- 1-Hour Free Trial Countdown ---
+    setInterval(() => {
+      if (state.subscription.status === 'trial' && state.trialSecondsLeft > 0) {
+        state.trialSecondsLeft--;
+        updateSubUI();
+        if (state.trialSecondsLeft === 0) {
+          state.subscription.status = 'expired';
+          addNotif('انتهى وقت الاستخدام المجاني', 'تم إشعار الإدارة وقفل التطبيق تلقائياً.', 'error');
+          lockApp('انتهت مدة الاستخدام المجاني (ساعة واحدة). اشترك الآن للاستمرار.');
+        }
+      }
+    }, 1000);
+
+    // --- Connected Devices & Wi-Fi / Router Data ---
+    state.devices = [
+      { id: 'd1', name: 'هاتف iPhone 15 Pro', ip: '192.168.8.101', mac: 'A4:83:E7:21:9B:04', band: '5GHz', speed: '340 Mbps', blocked: false },
+      { id: 'd2', name: 'شاشة Samsung Smart TV', ip: '192.168.8.104', mac: 'B8:27:EB:44:11:C2', band: '5GHz', speed: '48 Mbps', blocked: false },
+      { id: 'd3', name: 'PlayStation 5', ip: '192.168.8.108', mac: 'C0:56:27:8A:33:1F', band: 'Ethernet', speed: '215 Mbps', blocked: false },
+      { id: 'd4', name: 'لابتوب العمل', ip: '192.168.8.112', mac: 'D4:3D:7E:90:52:AB', band: '5GHz', speed: '92 Mbps', blocked: false },
+      { id: 'd5', name: 'كاميرا المنزل الذكي', ip: '192.168.8.120', mac: 'E0:98:06:15:7C:88', band: '2.4GHz', speed: '6 Mbps', blocked: false }
+    ];
+
+    function renderConnectedDevices() {
+      const box = document.getElementById('connectedDevicesList');
+      if (!box) return;
+      const activeCount = state.devices.filter(d => !d.blocked).length;
+      const kpiEl = document.getElementById('kpiConnectedCount');
+      if (kpiEl) kpiEl.textContent = `${activeCount} أجهزة`;
+      box.innerHTML = state.devices.map(d => `
+        <div class="glass-light rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 ${d.blocked ? 'opacity-60 border border-rose-500/30' : ''}">
+          <div>
+            <div class="font-bold text-white flex items-center gap-2">
+              <span>${d.name}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700">${d.band}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-0.5" dir="ltr">${d.ip} • ${d.mac} • ${d.blocked ? 'محظور' : d.speed}</div>
+          </div>
+          <button data-toggle-dev="${d.id}" class="dev-toggle-btn px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${d.blocked ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30'}">${d.blocked ? 'فك الحظر' : 'حظر'}</button>
+        </div>
+      `).join('');
+      box.querySelectorAll('.dev-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dev = state.devices.find(x => x.id === btn.dataset.toggleDev);
+          if (!dev) return;
+          dev.blocked = !dev.blocked;
+          function syncDiagTowerCard(t) {
+      if (!t) t = state.towers.find(x => x.id === state.selectedTowerId) || state.towers[0];
+      const nameEl = document.getElementById('diagTowerName');
+      const metaEl = document.getElementById('diagTowerMeta');
+      const txtEl = document.getElementById('diagTowerLoadText');
+      const barEl = document.getElementById('diagTowerLoadBar');
+      if (!nameEl || !barEl) return;
+      nameEl.textContent = t.name;
+      metaEl.textContent = `${t.band} • ${t.dist}`;
+      const label = t.load < 45 ? 'منخفض' : (t.load < 80 ? 'متوسط' : 'مرتفع');
+      const colorText = t.load < 45 ? 'text-emerald-400' : (t.load < 80 ? 'text-amber-300' : 'text-rose-400');
+      const colorBar = t.load < 45 ? 'bg-emerald-500' : (t.load < 80 ? 'bg-amber-400' : 'bg-rose-500');
+      txtEl.className = `font-bold ${colorText}`;
+      txtEl.textContent = `${t.load}% (${label})`;
+      barEl.className = `h-full ${colorBar} transition-all`;
+      barEl.style.width = `${t.load}%`;
+      const cellEl = document.getElementById('modemCellId');
+      if (cellEl) cellEl.textContent = t.id === 'T1' ? 'PCI 241 • 489201' : (t.id === 'T2' ? 'PCI 118 • 489244' : (t.id === 'T3' ? 'PCI 305 • 489302' : 'PCI 177 • 489355'));
+    }
+
+    document.getElementById('switchBestTowerDiagBtn').addEventListener('click', () => {
+      const best = [...state.towers].sort((a, b) => a.load - b.load)[0];
+      selectTower(best.id);
+    });
+
+    document.getElementById('applyRangeBtn').addEventListener('click', () => {
+      const bw = document.getElementById('bandwidthSelect').value;
+      const rng = document.getElementById('coverageRangeSelect').value;
+      const rngText = rng === 'near' ? 'قريب' : (rng === 'medium' ? 'متوسط' : 'بعيد');
+      toast(`تم تحديد النطاق: عرض ${bw} • مدى تغطية ${rngText}`, 'success');
+    });
+
+    document.getElementById('runFaultCheckBtn').addEventListener('click', () => {
+      document.getElementById('faultCheckResult').innerHTML = `
+        <div class="grid grid-cols-2 gap-1.5 text-emerald-300 font-bold">
+          <span>• الشريحة (SIM): سليمة ✓</span>
+          <span>• الهوائيات: مستقرة ✓</span>
+          <span>• الطاقة: طبيعية ✓</span>
+          <span>• منفذ WAN/LAN: متصل ✓</span>
+        </div>
+      `;
+      toast('اكتمل فحص الأعطال: لا توجد أعطال أجهزة', 'success');
+    });
+
+    renderConnectedDevices();
+    syncDiagTowerCard();
+    renderSmartSuggestions();
+          toast(dev.blocked ? `تم حظر الجهاز: ${dev.name}` : `تم السماح للجهاز: ${dev.name}`, dev.blocked ? 'warn' : 'success');
+        });
+      });
+    }
+
+    document.getElementById('refreshDevicesBtn').addEventListener('click', () => {
+      renderConnectedDevices();
+      toast('تم تحديث قائمة الأجهزة المتصلة بالشبكة', 'info');
+    });
+
+    document.getElementById('toggleWifiPassBtn').addEventListener('click', () => {
+      const inp = document.getElementById('wifiPasswordInput');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('saveWifiAndRouterBtn').addEventListener('click', () => {
+      const name = document.getElementById('routerDisplayName').value.trim() || 'راوتر برو 5G';
+      const band = document.getElementById('wifiBandSelect').value;
+      const ch = document.getElementById('wifiChannelSelect').value;
+      const wp = document.getElementById('wifiPasswordInput').value;
+      const gw = document.getElementById('gwIpInput').value.trim();
+      if (wp.length < 8) {
+        toast('يجب أن تكون كلمة سر الواي فاي 8 أحرف على الأقل', 'error');
+        return;
+      }
+      state.routerId = name;
+      document.getElementById('routerIdBadge').textContent = name;
+      toast(`تم حفظ إعدادات "${name}" (${band} / قناة ${ch} / بوابة ${gw})`, 'success');
+    });
+
+    document.getElementById('aiPickWifiBtn').addEventListener('click', () => {
+      document.getElementById('wifiBandSelect').value = '5g';
+      document.getElementById('wifiChannelSelect').value = '36';
+      applyAiRouterProfile('speed');
+      toast('اختار الذكاء الاصطناعي أفضل إعدادات الواي فاي والترددات (5GHz / قناة 36 / دمج n78+n41+B1+B3+B40)', 'success');
+    });
+
+    // --- Init ---
+    renderBands();
+    renderConnectedDevices();
+    renderRj45Pins(true);
+    renderNotifications();
+    syncBankUI();
+    updateSubUI();
+    renderDbTable();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
