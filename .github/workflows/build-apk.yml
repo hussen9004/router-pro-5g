@@ -23,6 +23,12 @@ jobs:
         run: |
           if [ ! -d "android" ]; then npx cap add android; fi
           npx cap sync android
+      - name: Ensure internet permission
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' $MANIFEST || sed -i 's|</manifest>|    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>|' $MANIFEST
+          sed -i 's|<application|<application android:usesCleartextTraffic="true"|' $MANIFEST
+          cat $MANIFEST
       - name: Build Debug APK
         run: |
           cd android
